@@ -110,6 +110,9 @@ class Provider(BaseModel):
     rating: float = 0.0
     parent_hospital_id: Optional[str] = None  # Case 1: If employee of hospital
     is_independent: bool = True  # Case 2: Independent provider
+    status: str = "pending"  # pending, approved, rejected
+    is_verified: bool = False
+    rejection_reason: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ProviderCreate(BaseModel):
@@ -258,6 +261,167 @@ class NotificationCreate(BaseModel):
     type: str = "info"
     link: Optional[str] = None
 
+# Medical Records Model
+class MedicalRecord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    patient_id: str
+    document_ids: List[str] = []
+    diagnosis: Optional[str] = None
+    prescription: Optional[str] = None
+    notes: Optional[str] = None
+    provider_id: str
+    appointment_id: Optional[str] = None
+    is_shared: bool = False
+    shared_with: List[str] = []
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class MedicalRecordCreate(BaseModel):
+    patient_id: str
+    document_ids: List[str] = []
+    diagnosis: Optional[str] = None
+    prescription: Optional[str] = None
+    notes: Optional[str] = None
+    appointment_id: Optional[str] = None
+
+# Audit Log Model
+class AuditLog(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    action: str
+    resource_type: str
+    resource_id: str
+    details: dict = {}
+    ip_address: Optional[str] = None
+    device_info: Optional[str] = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Refund Model
+class Refund(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    payment_id: str
+    appointment_id: str
+    amount: float
+    reason: str
+    status: str = "pending"  # pending, approved, rejected, completed
+    requested_by: str
+    approved_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    processed_at: Optional[datetime] = None
+
+class RefundRequest(BaseModel):
+    payment_id: str
+    appointment_id: str
+    amount: float
+    reason: str
+
+# Payout Account Model
+class PayoutAccount(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    provider_id: str
+    account_type: str  # upi, bank, wallet
+    upi_id: Optional[str] = None
+    account_number: Optional[str] = None
+    ifsc_code: Optional[str] = None
+    account_holder_name: str
+    is_verified: bool = False
+    is_primary: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PayoutAccountCreate(BaseModel):
+    account_type: str
+    upi_id: Optional[str] = None
+    account_number: Optional[str] = None
+    ifsc_code: Optional[str] = None
+    account_holder_name: str
+    is_primary: bool = False
+
+# Offer/Coupon Model
+class Offer(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str
+    description: str
+    discount_type: str  # percentage, flat
+    discount_value: float
+    code: Optional[str] = None
+    provider_id: Optional[str] = None  # null for platform-wide
+    min_amount: float = 0
+    max_discount: Optional[float] = None
+    valid_from: str
+    valid_until: str
+    is_active: bool = True
+    usage_limit: Optional[int] = None
+    used_count: int = 0
+    created_by: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class OfferCreate(BaseModel):
+    title: str
+    description: str
+    discount_type: str
+    discount_value: float
+    code: Optional[str] = None
+    provider_id: Optional[str] = None
+    min_amount: float = 0
+    max_discount: Optional[float] = None
+    valid_from: str
+    valid_until: str
+    usage_limit: Optional[int] = None
+
+# Banner Model
+class Banner(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str
+    image_url: str
+    link_url: Optional[str] = None
+    provider_id: Optional[str] = None
+    display_order: int = 0
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class BannerCreate(BaseModel):
+    title: str
+    image_url: str
+    link_url: Optional[str] = None
+    provider_id: Optional[str] = None
+    display_order: int = 0
+
+# KYC Document Model
+class Document(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    provider_id: str
+    user_id: str
+    doc_type: str  # medical_degree, medical_license, govt_id, professional_photo, clinic_affiliation, etc.
+    file_url: str
+    status: str = "pending"  # pending, verified, rejected
+    remarks: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    verified_at: Optional[datetime] = None
+
+class DocumentUpload(BaseModel):
+    provider_id: str
+    doc_type: str
+    file_url: str
+
+# Chat Message Model
+class ChatMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    appointment_id: str
+    sender_id: str
+    sender_role: str  # patient, provider
+    message: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class MessageCreate(BaseModel):
+    message: str
+
 class SearchQuery(BaseModel):
     service_type: Optional[str] = None
     location: Optional[str] = None
@@ -296,6 +460,29 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     return user
+
+async def log_audit(user_id: str, action: str, resource_type: str, resource_id: str, details: dict = {}, request = None):
+    """Log all actions to audit trail"""
+    ip_address = None
+    device_info = None
+    
+    if request:
+        ip_address = request.client.host if hasattr(request, 'client') else None
+        device_info = request.headers.get('user-agent', None) if hasattr(request, 'headers') else None
+    
+    audit_log = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "action": action,
+        "resource_type": resource_type,
+        "resource_id": resource_id,
+        "details": details,
+        "ip_address": ip_address,
+        "device_info": device_info,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.audit_logs.insert_one(audit_log)
 
 # ============ AUTH ROUTES ============
 
@@ -360,8 +547,13 @@ async def create_provider(provider_data: ProviderCreate, current_user: dict = De
     return provider_obj
 
 @api_router.get("/providers", response_model=List[Provider])
-async def get_providers():
-    providers = await db.providers.find({}, {"_id": 0}).to_list(1000)
+async def get_providers(current_user: dict = Depends(get_current_user)):
+    # Only show approved providers to non-admin users
+    filter_query = {}
+    if current_user.get('role') != 'admin':
+        filter_query['status'] = 'approved'
+    
+    providers = await db.providers.find(filter_query, {"_id": 0}).to_list(1000)
     
     for p in providers:
         if isinstance(p['created_at'], str):
@@ -382,7 +574,8 @@ async def get_provider(provider_id: str):
 
 @api_router.post("/providers/search", response_model=List[Provider])
 async def search_providers(query: SearchQuery):
-    filter_dict = {}
+    # Only show approved providers in search
+    filter_dict = {"status": "approved"}
     
     if query.service_type:
         filter_dict['service_type'] = query.service_type
@@ -1057,6 +1250,632 @@ async def get_video_room(room_id: str, current_user: dict = Depends(get_current_
         raise HTTPException(status_code=410, detail="Video room expired")
     
     return room
+
+# ============ MEDICAL RECORDS ROUTES ============
+
+@api_router.post("/medical-records")
+async def create_medical_record(
+    record_data: MedicalRecordCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create medical record for patient"""
+    
+    record = MedicalRecord(provider_id=current_user['id'], **record_data.model_dump())
+    
+    doc = record.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.medical_records.insert_one(doc)
+    
+    # Log audit
+    await log_audit(current_user['id'], "CREATE", "medical_record", record.id, 
+                   {"patient_id": record.patient_id})
+    
+    return record
+
+@api_router.get("/medical-records/patient/{patient_id}")
+async def get_patient_records(patient_id: str, current_user: dict = Depends(get_current_user)):
+    """Get all medical records for a patient"""
+    
+    # Check if user is patient or provider
+    if current_user['id'] != patient_id and current_user['role'] not in ['doctor', 'dentist', 'hospital', 'admin']:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    records = await db.medical_records.find({"patient_id": patient_id}, {"_id": 0}).to_list(1000)
+    
+    for r in records:
+        if isinstance(r.get('created_at'), str):
+            r['created_at'] = datetime.fromisoformat(r['created_at'])
+    
+    # Log audit
+    await log_audit(current_user['id'], "VIEW", "medical_records", patient_id)
+    
+    return records
+
+@api_router.post("/medical-records/{record_id}/share")
+async def share_medical_record(
+    record_id: str,
+    provider_ids: List[str],
+    current_user: dict = Depends(get_current_user)
+):
+    """Share medical record with specific providers"""
+    
+    record = await db.medical_records.find_one({"id": record_id})
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found")
+    
+    # Check if user is the patient
+    if record['patient_id'] != current_user['id']:
+        raise HTTPException(status_code=403, detail="Only patient can share their records")
+    
+    await db.medical_records.update_one(
+        {"id": record_id},
+        {"$set": {"is_shared": True, "shared_with": provider_ids}}
+    )
+    
+    # Log audit
+    await log_audit(current_user['id'], "SHARE", "medical_record", record_id,
+                   {"shared_with": provider_ids})
+    
+    return {"message": "Record shared successfully"}
+
+# ============ REVENUE/ANALYTICS ROUTES ============
+
+@api_router.get("/analytics/revenue")
+async def get_revenue_analytics(
+    period: str,  # day, week, month
+    current_user: dict = Depends(get_current_user)
+):
+    """Get revenue analytics for provider (last 3 months only)"""
+    
+    if current_user['role'] not in ['doctor', 'dentist', 'lab', 'ultrasound', 'hospital']:
+        raise HTTPException(status_code=403, detail="Only providers can access revenue")
+    
+    # Get provider ID
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    # Calculate date range (last 3 months)
+    from datetime import timedelta
+    end_date = datetime.now(timezone.utc)
+    start_date = end_date - timedelta(days=90)
+    
+    # Get payments
+    payments = await db.payments.find({
+        "status": "completed",
+        "created_at": {"$gte": start_date.isoformat(), "$lte": end_date.isoformat()}
+    }).to_list(1000)
+    
+    # Get appointments for this provider
+    provider_appointments = await db.appointments.find({
+        "provider_id": provider['id'],
+        "payment_status": "paid"
+    }).to_list(1000)
+    
+    appointment_ids = [a['id'] for a in provider_appointments]
+    
+    # Filter payments for this provider
+    provider_payments = [p for p in payments if p.get('appointment_id') in appointment_ids]
+    
+    # Calculate revenue
+    total_revenue = sum(p['amount'] for p in provider_payments)
+    platform_commission = float(os.environ.get('PLATFORM_COMMISSION_DOCTOR', 10))
+    net_profit = total_revenue * (1 - platform_commission / 100)
+    
+    # Group by period
+    analytics = {
+        "total_revenue": total_revenue,
+        "platform_commission": platform_commission,
+        "net_profit": net_profit,
+        "total_transactions": len(provider_payments),
+        "period": period,
+        "date_range": {
+            "start": start_date.isoformat(),
+            "end": end_date.isoformat()
+        }
+    }
+    
+    return analytics
+
+# ============ REFUND ROUTES ============
+
+@api_router.post("/refunds")
+async def request_refund(
+    refund_data: RefundRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Request refund (mandatory reason)"""
+    
+    if not refund_data.reason or len(refund_data.reason.strip()) < 10:
+        raise HTTPException(status_code=400, detail="Refund reason must be at least 10 characters")
+    
+    refund = Refund(requested_by=current_user['id'], **refund_data.model_dump())
+    
+    doc = refund.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.refunds.insert_one(doc)
+    
+    # Log audit
+    await log_audit(current_user['id'], "REQUEST_REFUND", "payment", refund_data.payment_id,
+                   {"amount": refund_data.amount, "reason": refund_data.reason})
+    
+    return refund
+
+@api_router.get("/refunds/provider")
+async def get_provider_refunds(current_user: dict = Depends(get_current_user)):
+    """Get all refund requests for provider"""
+    
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=403, detail="Provider profile not found")
+    
+    refunds = await db.refunds.find({}, {"_id": 0}).to_list(1000)
+    
+    # Filter for this provider's appointments
+    provider_refunds = []
+    for refund in refunds:
+        appointment = await db.appointments.find_one({"id": refund['appointment_id']})
+        if appointment and appointment['provider_id'] == provider['id']:
+            provider_refunds.append(refund)
+    
+    return provider_refunds
+
+@api_router.patch("/refunds/{refund_id}/approve")
+async def approve_refund(
+    refund_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Approve refund (providers can approve)"""
+    
+    refund = await db.refunds.find_one({"id": refund_id})
+    if not refund:
+        raise HTTPException(status_code=404, detail="Refund not found")
+    
+    await db.refunds.update_one(
+        {"id": refund_id},
+        {"$set": {
+            "status": "approved",
+            "approved_by": current_user['id'],
+            "processed_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Log audit
+    await log_audit(current_user['id'], "APPROVE_REFUND", "refund", refund_id)
+    
+    return {"message": "Refund approved successfully"}
+
+# ============ PAYOUT ACCOUNT ROUTES ============
+
+@api_router.post("/payout-accounts")
+async def add_payout_account(
+    account_data: PayoutAccountCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Add payout account (UPI/Bank)"""
+    
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    account = PayoutAccount(provider_id=provider['id'], **account_data.model_dump())
+    
+    doc = account.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.payout_accounts.insert_one(doc)
+    
+    # Log audit
+    await log_audit(current_user['id'], "ADD_PAYOUT_ACCOUNT", "payout_account", account.id,
+                   {"account_type": account.account_type})
+    
+    return account
+
+@api_router.get("/payout-accounts")
+async def get_payout_accounts(current_user: dict = Depends(get_current_user)):
+    """Get all payout accounts"""
+    
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    accounts = await db.payout_accounts.find({"provider_id": provider['id']}, {"_id": 0}).to_list(1000)
+    
+    return accounts
+
+# ============ OFFERS/COUPONS ROUTES ============
+
+@api_router.post("/offers")
+async def create_offer(
+    offer_data: OfferCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create offer/coupon (specific to provider or platform-wide)"""
+    
+    offer = Offer(created_by=current_user['id'], **offer_data.model_dump())
+    
+    doc = offer.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.offers.insert_one(doc)
+    
+    # Log audit
+    await log_audit(current_user['id'], "CREATE_OFFER", "offer", offer.id,
+                   {"code": offer.code, "provider_specific": offer.provider_id is not None})
+    
+    return offer
+
+@api_router.get("/offers")
+async def get_offers(provider_id: Optional[str] = None):
+    """Get all active offers (filter by provider)"""
+    
+    filter_query = {"is_active": True}
+    if provider_id:
+        # Get both platform-wide and provider-specific offers
+        filter_query["$or"] = [
+            {"provider_id": None},
+            {"provider_id": provider_id}
+        ]
+    
+    offers = await db.offers.find(filter_query, {"_id": 0}).to_list(1000)
+    
+    return offers
+
+@api_router.delete("/offers/{offer_id}")
+async def delete_offer(offer_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete/deactivate offer"""
+    
+    offer = await db.offers.find_one({"id": offer_id})
+    if not offer:
+        raise HTTPException(status_code=404, detail="Offer not found")
+    
+    # Check ownership
+    if offer['created_by'] != current_user['id'] and current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    await db.offers.update_one({"id": offer_id}, {"$set": {"is_active": False}})
+    
+    # Log audit
+    await log_audit(current_user['id'], "DELETE_OFFER", "offer", offer_id)
+    
+    return {"message": "Offer deactivated successfully"}
+
+# ============ BANNER ROUTES ============
+
+@api_router.post("/banners")
+async def create_banner(
+    banner_data: BannerCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create banner"""
+    
+    banner = Banner(**banner_data.model_dump())
+    
+    doc = banner.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.banners.insert_one(doc)
+    
+    # Log audit
+    await log_audit(current_user['id'], "CREATE_BANNER", "banner", banner.id)
+    
+    return banner
+
+@api_router.get("/banners")
+async def get_banners(provider_id: Optional[str] = None):
+    """Get active banners"""
+    
+    filter_query = {"is_active": True}
+    if provider_id:
+        filter_query["$or"] = [
+            {"provider_id": None},
+            {"provider_id": provider_id}
+        ]
+    
+    banners = await db.banners.find(filter_query, {"_id": 0}).sort("display_order", 1).to_list(100)
+    
+    return banners
+
+# ============ AUDIT LOG ROUTES ============
+
+@api_router.get("/audit-logs")
+async def get_audit_logs(
+    resource_type: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get audit logs (Admin only or own logs)"""
+    
+    if current_user['role'] == 'admin':
+        # Admin can see all logs
+        filter_query = {}
+        if resource_type:
+            filter_query['resource_type'] = resource_type
+    else:
+        # Users can only see their own logs
+        filter_query = {"user_id": current_user['id']}
+    
+    logs = await db.audit_logs.find(filter_query, {"_id": 0}).sort("timestamp", -1).limit(1000).to_list(1000)
+    
+    return logs
+
+# ============ KYC & DOCUMENTS ROUTES ============
+
+@api_router.post("/providers/{provider_id}/documents")
+async def upload_provider_document(
+    provider_id: str,
+    document_data: DocumentUpload,
+    current_user: dict = Depends(get_current_user)
+):
+    """Upload KYC document for provider"""
+    # Verify provider belongs to current user
+    provider = await db.providers.find_one({"id": provider_id, "user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=403, detail="Not authorized to upload documents for this provider")
+    
+    document = Document(
+        provider_id=provider_id,
+        user_id=current_user['id'],
+        doc_type=document_data.doc_type,
+        file_url=document_data.file_url
+    )
+    
+    doc = document.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    if doc.get('verified_at'):
+        doc['verified_at'] = doc['verified_at'].isoformat()
+    
+    await db.documents.insert_one(doc)
+    
+    await log_audit(current_user['id'], "UPLOAD_DOCUMENT", "provider", provider_id,
+                   {"doc_type": document_data.doc_type})
+    
+    return document
+
+@api_router.get("/providers/{provider_id}/documents")
+async def get_provider_documents(
+    provider_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get all documents for a provider"""
+    # Check if user owns provider or is admin
+    provider = await db.providers.find_one({"id": provider_id})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
+    if current_user['role'] != 'admin' and provider['user_id'] != current_user['id']:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    documents = await db.documents.find({"provider_id": provider_id}, {"_id": 0}).to_list(100)
+    
+    for doc in documents:
+        if isinstance(doc.get('created_at'), str):
+            doc['created_at'] = datetime.fromisoformat(doc['created_at'])
+        if doc.get('verified_at') and isinstance(doc['verified_at'], str):
+            doc['verified_at'] = datetime.fromisoformat(doc['verified_at'])
+    
+    return documents
+
+@api_router.get("/admin/pending-approvals")
+async def get_pending_approvals(current_user: dict = Depends(get_current_user)):
+    """Get all providers pending approval (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    # Get pending providers
+    providers = await db.providers.find({"status": "pending"}, {"_id": 0}).to_list(1000)
+    
+    # Get documents for each provider
+    result = []
+    for provider in providers:
+        if isinstance(provider.get('created_at'), str):
+            provider['created_at'] = datetime.fromisoformat(provider['created_at'])
+        
+        documents = await db.documents.find({"provider_id": provider['id']}, {"_id": 0}).to_list(100)
+        for doc in documents:
+            if isinstance(doc.get('created_at'), str):
+                doc['created_at'] = datetime.fromisoformat(doc['created_at'])
+        
+        result.append({
+            "provider": provider,
+            "documents": documents
+        })
+    
+    return result
+
+@api_router.patch("/admin/providers/{provider_id}/approve")
+async def approve_provider(
+    provider_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Approve provider (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    provider = await db.providers.find_one({"id": provider_id})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
+    # Update provider status
+    await db.providers.update_one(
+        {"id": provider_id},
+        {"$set": {
+            "status": "approved",
+            "is_verified": True,
+            "rejection_reason": None
+        }}
+    )
+    
+    # Update all documents to verified
+    await db.documents.update_many(
+        {"provider_id": provider_id},
+        {"$set": {
+            "status": "verified",
+            "verified_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    await log_audit(current_user['id'], "APPROVE_PROVIDER", "provider", provider_id, {})
+    
+    return {"message": "Provider approved successfully", "provider_id": provider_id}
+
+@api_router.patch("/admin/providers/{provider_id}/reject")
+async def reject_provider(
+    provider_id: str,
+    reason: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Reject provider with reason (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    if not reason or len(reason.strip()) < 10:
+        raise HTTPException(status_code=400, detail="Rejection reason must be at least 10 characters")
+    
+    provider = await db.providers.find_one({"id": provider_id})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
+    # Update provider status
+    await db.providers.update_one(
+        {"id": provider_id},
+        {"$set": {
+            "status": "rejected",
+            "is_verified": False,
+            "rejection_reason": reason
+        }}
+    )
+    
+    await log_audit(current_user['id'], "REJECT_PROVIDER", "provider", provider_id,
+                   {"reason": reason})
+    
+    return {"message": "Provider rejected", "provider_id": provider_id, "reason": reason}
+
+# ============ CHAT/MESSAGING ROUTES ============
+
+@api_router.post("/appointments/{appointment_id}/messages")
+async def send_message(
+    appointment_id: str,
+    message_data: MessageCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Send message in appointment chat"""
+    # Verify appointment exists and user is part of it
+    appointment = await db.appointments.find_one({"id": appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Check if user is patient or provider
+    is_patient = appointment['user_id'] == current_user['id']
+    is_provider = False
+    
+    if not is_patient:
+        # Check if user is the provider
+        provider = await db.providers.find_one({"id": appointment['provider_id'], "user_id": current_user['id']})
+        is_provider = provider is not None
+    
+    if not is_patient and not is_provider:
+        raise HTTPException(status_code=403, detail="Not authorized to send messages in this chat")
+    
+    # Determine sender role
+    sender_role = "patient" if is_patient else "provider"
+    
+    # Create message
+    message = ChatMessage(
+        appointment_id=appointment_id,
+        sender_id=current_user['id'],
+        sender_role=sender_role,
+        message=message_data.message
+    )
+    
+    doc = message.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.chat_messages.insert_one(doc)
+    
+    await log_audit(current_user['id'], "SEND_MESSAGE", "appointment", appointment_id, {})
+    
+    return message
+
+@api_router.get("/appointments/{appointment_id}/messages")
+async def get_messages(
+    appointment_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get all messages for an appointment"""
+    # Verify appointment exists and user is part of it
+    appointment = await db.appointments.find_one({"id": appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Check if user is patient or provider
+    is_patient = appointment['user_id'] == current_user['id']
+    is_provider = False
+    
+    if not is_patient:
+        provider = await db.providers.find_one({"id": appointment['provider_id'], "user_id": current_user['id']})
+        is_provider = provider is not None
+    
+    if not is_patient and not is_provider:
+        raise HTTPException(status_code=403, detail="Not authorized to view this chat")
+    
+    messages = await db.chat_messages.find(
+        {"appointment_id": appointment_id},
+        {"_id": 0}
+    ).sort("created_at", 1).to_list(1000)
+    
+    for msg in messages:
+        if isinstance(msg.get('created_at'), str):
+            msg['created_at'] = datetime.fromisoformat(msg['created_at'])
+    
+    return messages
+
+@api_router.get("/chats/provider")
+async def get_provider_chats(current_user: dict = Depends(get_current_user)):
+    """Get all chats for provider (appointments with messages)"""
+    # Get provider
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    # Get all appointments for this provider
+    appointments = await db.appointments.find(
+        {"provider_id": provider['id']},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # For each appointment, get message count and last message
+    result = []
+    for appointment in appointments:
+        if isinstance(appointment.get('created_at'), str):
+            appointment['created_at'] = datetime.fromisoformat(appointment['created_at'])
+        
+        messages = await db.chat_messages.find(
+            {"appointment_id": appointment['id']},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(1)
+        
+        message_count = await db.chat_messages.count_documents({"appointment_id": appointment['id']})
+        
+        # Get patient info
+        patient = await db.users.find_one({"id": appointment['user_id']}, {"_id": 0, "name": 1, "email": 1, "phone": 1})
+        
+        last_message = messages[0] if messages else None
+        if last_message and isinstance(last_message.get('created_at'), str):
+            last_message['created_at'] = datetime.fromisoformat(last_message['created_at'])
+        
+        result.append({
+            "appointment": appointment,
+            "patient": patient,
+            "message_count": message_count,
+            "last_message": last_message
+        })
+    
+    # Sort by last message timestamp
+    result.sort(key=lambda x: x['last_message']['created_at'] if x['last_message'] else x['appointment']['created_at'], reverse=True)
+    
+    return result
 
 # ============ ROOT ROUTES ============
 

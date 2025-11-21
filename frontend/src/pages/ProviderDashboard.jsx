@@ -12,8 +12,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AuthContext, API } from '@/App';
 import { toast } from 'sonner';
-import { Calendar, Clock, User, Settings, Plus, MapPin, DollarSign, Stethoscope, LogOut, CheckCircle, XCircle } from 'lucide-react';
+import { Calendar, Clock, User, Settings, Plus, MapPin, DollarSign, Stethoscope, LogOut, CheckCircle, XCircle, TrendingUp, RefreshCcw, Tag, Image as ImageIcon, Wallet, MessageCircle } from 'lucide-react';
 import BranchManagement from '@/pages/BranchManagement';
+import KYCUpload from '@/components/KYCUpload';
+import ProviderChats from '@/components/ProviderChats';
 
 const ProviderDashboard = () => {
   const navigate = useNavigate();
@@ -25,6 +27,45 @@ const ProviderDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [showProfileDialog, setShowProfileDialog] = useState(false);
   const [showServiceDialog, setShowServiceDialog] = useState(false);
+  
+  // New state for Phase 2 features
+  const [revenue, setRevenue] = useState(null);
+  const [refunds, setRefunds] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [banners, setBanners] = useState([]);
+  const [payoutAccounts, setPayoutAccounts] = useState([]);
+  const [showOfferDialog, setShowOfferDialog] = useState(false);
+  const [showBannerDialog, setShowBannerDialog] = useState(false);
+  const [showPayoutDialog, setShowPayoutDialog] = useState(false);
+  
+  const [offerData, setOfferData] = useState({
+    title: '',
+    description: '',
+    discount_type: 'percentage',
+    discount_value: '',
+    code: '',
+    min_amount: 0,
+    max_discount: '',
+    valid_from: '',
+    valid_until: '',
+    usage_limit: ''
+  });
+
+  const [bannerData, setBannerData] = useState({
+    title: '',
+    image_url: '',
+    link_url: '',
+    display_order: 0
+  });
+
+  const [payoutData, setPayoutData] = useState({
+    account_type: 'upi',
+    upi_id: '',
+    account_number: '',
+    ifsc_code: '',
+    account_holder_name: '',
+    is_primary: false
+  });
 
   const [profileData, setProfileData] = useState({
     service_type: user?.role || 'doctor',
@@ -66,6 +107,48 @@ const ProviderDashboard = () => {
         // Fetch services
         const servicesRes = await axios.get(`${API}/services/provider/${myProfile.id}`);
         setServices(servicesRes.data);
+        
+        // Fetch revenue analytics
+        try {
+          const revenueRes = await axios.get(`${API}/analytics/revenue`);
+          setRevenue(revenueRes.data);
+        } catch (err) {
+          console.error('Failed to fetch revenue:', err);
+        }
+        
+        // Fetch refunds
+        try {
+          const refundsRes = await axios.get(`${API}/refunds/provider`);
+          setRefunds(refundsRes.data);
+        } catch (err) {
+          console.error('Failed to fetch refunds:', err);
+        }
+        
+        // Fetch offers
+        try {
+          const offersRes = await axios.get(`${API}/offers`);
+          const myOffers = offersRes.data.filter(o => o.provider_id === myProfile.id || o.provider_id === null);
+          setOffers(myOffers);
+        } catch (err) {
+          console.error('Failed to fetch offers:', err);
+        }
+        
+        // Fetch banners
+        try {
+          const bannersRes = await axios.get(`${API}/banners`);
+          const myBanners = bannersRes.data.filter(b => b.provider_id === myProfile.id || b.provider_id === null);
+          setBanners(myBanners);
+        } catch (err) {
+          console.error('Failed to fetch banners:', err);
+        }
+        
+        // Fetch payout accounts
+        try {
+          const payoutRes = await axios.get(`${API}/payout-accounts`);
+          setPayoutAccounts(payoutRes.data);
+        } catch (err) {
+          console.error('Failed to fetch payout accounts:', err);
+        }
       }
     } catch (error) {
       console.error('Failed to fetch provider data:', error);
@@ -103,6 +186,90 @@ const ProviderDashboard = () => {
       fetchProviderData();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to add service');
+    }
+  };
+
+  const handleCreateOffer = async () => {
+    if (!profile) {
+      toast.error('Please create your profile first');
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/offers`, {
+        ...offerData,
+        provider_id: profile.id,
+        created_by: user.id
+      });
+      setShowOfferDialog(false);
+      setOfferData({
+        title: '', description: '', discount_type: 'percentage', discount_value: '',
+        code: '', min_amount: 0, max_discount: '', valid_from: '', valid_until: '', usage_limit: ''
+      });
+      toast.success('Offer created successfully!');
+      fetchProviderData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to create offer');
+    }
+  };
+
+  const handleDeleteOffer = async (offerId) => {
+    try {
+      await axios.delete(`${API}/offers/${offerId}`);
+      toast.success('Offer deleted successfully!');
+      fetchProviderData();
+    } catch (error) {
+      toast.error('Failed to delete offer');
+    }
+  };
+
+  const handleCreateBanner = async () => {
+    if (!profile) {
+      toast.error('Please create your profile first');
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/banners`, {
+        ...bannerData,
+        provider_id: profile.id
+      });
+      setShowBannerDialog(false);
+      setBannerData({ title: '', image_url: '', link_url: '', display_order: 0 });
+      toast.success('Banner created successfully!');
+      fetchProviderData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to create banner');
+    }
+  };
+
+  const handleCreatePayoutAccount = async () => {
+    if (!profile) {
+      toast.error('Please create your profile first');
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/payout-accounts`, payoutData);
+      setShowPayoutDialog(false);
+      setPayoutData({
+        account_type: 'upi', upi_id: '', account_number: '',
+        ifsc_code: '', account_holder_name: '', is_primary: false
+      });
+      toast.success('Payout account added successfully!');
+      fetchProviderData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to add payout account');
+    }
+  };
+
+  const handleApproveRefund = async (refundId) => {
+    try {
+      await axios.patch(`${API}/refunds/${refundId}/approve`);
+      toast.success('Refund approved successfully!');
+      fetchProviderData();
+    } catch (error) {
+      toast.error('Failed to approve refund');
     }
   };
 
@@ -334,13 +501,37 @@ const ProviderDashboard = () => {
             </div>
 
             {/* Main Content */}
-            <Tabs defaultValue="appointments" className="space-y-6">
-              <TabsList>
+            <Tabs defaultValue="kyc" className="space-y-6">
+              <TabsList className="grid grid-cols-3 lg:grid-cols-10 gap-2">
+                <TabsTrigger value="kyc" data-testid="kyc-tab">KYC/Verify</TabsTrigger>
+                <TabsTrigger value="chats" data-testid="chats-tab">
+                  <MessageCircle className="w-4 h-4 mr-1" />
+                  Chats
+                </TabsTrigger>
                 <TabsTrigger value="appointments" data-testid="appointments-tab">Appointments</TabsTrigger>
                 <TabsTrigger value="services" data-testid="services-tab">Services</TabsTrigger>
+                <TabsTrigger value="revenue" data-testid="revenue-tab">Revenue</TabsTrigger>
+                <TabsTrigger value="refunds" data-testid="refunds-tab">Refunds</TabsTrigger>
+                <TabsTrigger value="offers" data-testid="offers-tab">Offers</TabsTrigger>
+                <TabsTrigger value="banners" data-testid="banners-tab">Banners</TabsTrigger>
+                <TabsTrigger value="payout" data-testid="payout-tab">Payout</TabsTrigger>
                 <TabsTrigger value="branches" data-testid="branches-tab">Branches</TabsTrigger>
-                <TabsTrigger value="profile" data-testid="profile-tab">Profile</TabsTrigger>
               </TabsList>
+
+              {/* KYC Tab */}
+              <TabsContent value="kyc">
+                <KYCUpload 
+                  providerId={profile?.id}
+                  serviceType={profile?.service_type}
+                  status={profile?.status}
+                  rejectionReason={profile?.rejection_reason}
+                />
+              </TabsContent>
+
+              {/* Patient Chats Tab */}
+              <TabsContent value="chats">
+                <ProviderChats />
+              </TabsContent>
 
               {/* Appointments Tab */}
               <TabsContent value="appointments">
@@ -529,12 +720,455 @@ const ProviderDashboard = () => {
                 </Card>
               </TabsContent>
 
+              {/* Revenue Tab */}
+              <TabsContent value="revenue">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <TrendingUp className="w-5 h-5 mr-2 text-green-600" />
+                      Revenue Analytics
+                    </CardTitle>
+                    <CardDescription>Track your earnings and financial performance</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {revenue ? (
+                      <div className="space-y-6">
+                        {/* Summary Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <Card>
+                            <CardContent className="p-4">
+                              <p className="text-sm text-gray-600">Total Revenue</p>
+                              <p className="text-2xl font-bold text-green-600">₹{revenue.total_revenue?.toFixed(2) || 0}</p>
+                            </CardContent>
+                          </Card>
+                          <Card>
+                            <CardContent className="p-4">
+                              <p className="text-sm text-gray-600">Net Profit</p>
+                              <p className="text-2xl font-bold text-blue-600">₹{revenue.net_profit?.toFixed(2) || 0}</p>
+                            </CardContent>
+                          </Card>
+                          <Card>
+                            <CardContent className="p-4">
+                              <p className="text-sm text-gray-600">Total Bookings</p>
+                              <p className="text-2xl font-bold text-purple-600">{revenue.total_bookings || 0}</p>
+                            </CardContent>
+                          </Card>
+                        </div>
+                        
+                        {/* Period Breakdown */}
+                        <div>
+                          <h3 className="font-semibold text-lg mb-3">Period Breakdown</h3>
+                          <div className="space-y-2">
+                            {revenue.by_period && Object.keys(revenue.by_period).length > 0 ? (
+                              Object.entries(revenue.by_period).map(([period, data]) => (
+                                <Card key={period}>
+                                  <CardContent className="p-4">
+                                    <div className="flex justify-between items-center">
+                                      <span className="font-medium capitalize">{period}</span>
+                                      <div className="text-right">
+                                        <p className="text-green-600 font-semibold">₹{data.revenue?.toFixed(2) || 0}</p>
+                                        <p className="text-xs text-gray-500">{data.bookings || 0} bookings</p>
+                                      </div>
+                                    </div>
+                                  </CardContent>
+                                </Card>
+                              ))
+                            ) : (
+                              <p className="text-gray-600">No revenue data available</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <DollarSign className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No revenue data available</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Refunds Tab */}
+              <TabsContent value="refunds">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <RefreshCcw className="w-5 h-5 mr-2 text-orange-600" />
+                      Refund Requests
+                    </CardTitle>
+                    <CardDescription>Manage customer refund requests</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {refunds.length === 0 ? (
+                      <div className="text-center py-8">
+                        <RefreshCcw className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No refund requests</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {refunds.map(refund => (
+                          <Card key={refund.id} className="border-l-4 border-l-orange-500">
+                            <CardContent className="p-4">
+                              <div className="flex items-start justify-between">
+                                <div className="space-y-2 flex-1">
+                                  <div className="flex items-center space-x-2">
+                                    <Badge variant={
+                                      refund.status === 'completed' ? 'success' :
+                                      refund.status === 'approved' ? 'default' :
+                                      refund.status === 'rejected' ? 'destructive' : 'secondary'
+                                    }>
+                                      {refund.status}
+                                    </Badge>
+                                    <span className="font-semibold text-lg">₹{refund.amount}</span>
+                                  </div>
+                                  <div className="text-sm text-gray-600">
+                                    <p><strong>Reason:</strong> {refund.reason}</p>
+                                    <p><strong>Payment ID:</strong> {refund.payment_id}</p>
+                                    <p><strong>Appointment:</strong> {refund.appointment_id}</p>
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    Requested: {new Date(refund.created_at).toLocaleString()}
+                                  </div>
+                                </div>
+                                {refund.status === 'pending' && (
+                                  <Button 
+                                    onClick={() => handleApproveRefund(refund.id)}
+                                    size="sm"
+                                    className="ml-4"
+                                  >
+                                    Approve
+                                  </Button>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Offers Tab */}
+              <TabsContent value="offers">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center">
+                          <Tag className="w-5 h-5 mr-2 text-pink-600" />
+                          Offers & Coupons
+                        </CardTitle>
+                        <CardDescription>Create and manage promotional offers</CardDescription>
+                      </div>
+                      <Dialog open={showOfferDialog} onOpenChange={setShowOfferDialog}>
+                        <DialogTrigger asChild>
+                          <Button><Plus className="w-4 h-4 mr-2" />Create Offer</Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                          <DialogHeader>
+                            <DialogTitle>Create New Offer</DialogTitle>
+                            <DialogDescription>Set up a promotional offer for your services</DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4">
+                            <div>
+                              <Label>Title</Label>
+                              <Input value={offerData.title} onChange={(e) => setOfferData({...offerData, title: e.target.value})} placeholder="e.g., Summer Special" />
+                            </div>
+                            <div>
+                              <Label>Description</Label>
+                              <Textarea value={offerData.description} onChange={(e) => setOfferData({...offerData, description: e.target.value})} placeholder="Offer details" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <Label>Discount Type</Label>
+                                <Select value={offerData.discount_type} onValueChange={(val) => setOfferData({...offerData, discount_type: val})}>
+                                  <SelectTrigger><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="percentage">Percentage</SelectItem>
+                                    <SelectItem value="flat">Flat Amount</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div>
+                                <Label>Discount Value</Label>
+                                <Input type="number" value={offerData.discount_value} onChange={(e) => setOfferData({...offerData, discount_value: e.target.value})} placeholder="e.g., 20" />
+                              </div>
+                            </div>
+                            <div>
+                              <Label>Coupon Code (Optional)</Label>
+                              <Input value={offerData.code} onChange={(e) => setOfferData({...offerData, code: e.target.value})} placeholder="e.g., SUMMER20" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <Label>Min Amount (₹)</Label>
+                                <Input type="number" value={offerData.min_amount} onChange={(e) => setOfferData({...offerData, min_amount: e.target.value})} />
+                              </div>
+                              <div>
+                                <Label>Max Discount (₹)</Label>
+                                <Input type="number" value={offerData.max_discount} onChange={(e) => setOfferData({...offerData, max_discount: e.target.value})} placeholder="Optional" />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <Label>Valid From</Label>
+                                <Input type="date" value={offerData.valid_from} onChange={(e) => setOfferData({...offerData, valid_from: e.target.value})} />
+                              </div>
+                              <div>
+                                <Label>Valid Until</Label>
+                                <Input type="date" value={offerData.valid_until} onChange={(e) => setOfferData({...offerData, valid_until: e.target.value})} />
+                              </div>
+                            </div>
+                            <div>
+                              <Label>Usage Limit (Optional)</Label>
+                              <Input type="number" value={offerData.usage_limit} onChange={(e) => setOfferData({...offerData, usage_limit: e.target.value})} placeholder="Leave empty for unlimited" />
+                            </div>
+                            <Button onClick={handleCreateOffer} className="w-full">Create Offer</Button>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {offers.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Tag className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600 mb-4">No offers yet</p>
+                        <Button onClick={() => setShowOfferDialog(true)}>Create Your First Offer</Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {offers.map(offer => (
+                          <Card key={offer.id} className="border-l-4 border-l-pink-500">
+                            <CardContent className="p-4">
+                              <div className="flex items-start justify-between">
+                                <div className="space-y-2 flex-1">
+                                  <div className="flex items-center space-x-2">
+                                    <h3 className="font-semibold text-lg">{offer.title}</h3>
+                                    <Badge variant={offer.is_active ? 'success' : 'secondary'}>
+                                      {offer.is_active ? 'Active' : 'Inactive'}
+                                    </Badge>
+                                  </div>
+                                  <p className="text-sm text-gray-600">{offer.description}</p>
+                                  <div className="flex items-center space-x-4 text-sm">
+                                    <span className="font-medium text-pink-600">
+                                      {offer.discount_type === 'percentage' ? `${offer.discount_value}% OFF` : `₹${offer.discount_value} OFF`}
+                                    </span>
+                                    {offer.code && <Badge variant="outline">Code: {offer.code}</Badge>}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    Valid: {offer.valid_from} to {offer.valid_until}
+                                    {offer.usage_limit && ` | Used: ${offer.used_count}/${offer.usage_limit}`}
+                                  </div>
+                                </div>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm" 
+                                  onClick={() => handleDeleteOffer(offer.id)}
+                                  className="ml-4"
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Banners Tab */}
+              <TabsContent value="banners">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center">
+                          <ImageIcon className="w-5 h-5 mr-2 text-indigo-600" />
+                          Marketing Banners
+                        </CardTitle>
+                        <CardDescription>Create promotional banners for your profile</CardDescription>
+                      </div>
+                      <Dialog open={showBannerDialog} onOpenChange={setShowBannerDialog}>
+                        <DialogTrigger asChild>
+                          <Button><Plus className="w-4 h-4 mr-2" />Add Banner</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Create Banner</DialogTitle>
+                            <DialogDescription>Add a promotional banner</DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4">
+                            <div>
+                              <Label>Title</Label>
+                              <Input value={bannerData.title} onChange={(e) => setBannerData({...bannerData, title: e.target.value})} placeholder="Banner title" />
+                            </div>
+                            <div>
+                              <Label>Image URL</Label>
+                              <Input value={bannerData.image_url} onChange={(e) => setBannerData({...bannerData, image_url: e.target.value})} placeholder="https://example.com/image.jpg" />
+                            </div>
+                            <div>
+                              <Label>Link URL (Optional)</Label>
+                              <Input value={bannerData.link_url} onChange={(e) => setBannerData({...bannerData, link_url: e.target.value})} placeholder="https://example.com" />
+                            </div>
+                            <div>
+                              <Label>Display Order</Label>
+                              <Input type="number" value={bannerData.display_order} onChange={(e) => setBannerData({...bannerData, display_order: e.target.value})} />
+                            </div>
+                            <Button onClick={handleCreateBanner} className="w-full">Create Banner</Button>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {banners.length === 0 ? (
+                      <div className="text-center py-8">
+                        <ImageIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600 mb-4">No banners yet</p>
+                        <Button onClick={() => setShowBannerDialog(true)}>Add Your First Banner</Button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {banners.map(banner => (
+                          <Card key={banner.id}>
+                            <CardContent className="p-4">
+                              <div className="space-y-2">
+                                <img src={banner.image_url} alt={banner.title} className="w-full h-32 object-cover rounded" />
+                                <h3 className="font-semibold">{banner.title}</h3>
+                                <div className="flex items-center justify-between text-sm">
+                                  <Badge variant={banner.is_active ? 'success' : 'secondary'}>
+                                    {banner.is_active ? 'Active' : 'Inactive'}
+                                  </Badge>
+                                  <span className="text-gray-500">Order: {banner.display_order}</span>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Payout Accounts Tab */}
+              <TabsContent value="payout">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center">
+                          <Wallet className="w-5 h-5 mr-2 text-emerald-600" />
+                          Payout Accounts
+                        </CardTitle>
+                        <CardDescription>Manage your payment receiving accounts</CardDescription>
+                      </div>
+                      <Dialog open={showPayoutDialog} onOpenChange={setShowPayoutDialog}>
+                        <DialogTrigger asChild>
+                          <Button><Plus className="w-4 h-4 mr-2" />Add Account</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Add Payout Account</DialogTitle>
+                            <DialogDescription>Add a new account to receive payments</DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4">
+                            <div>
+                              <Label>Account Type</Label>
+                              <Select value={payoutData.account_type} onValueChange={(val) => setPayoutData({...payoutData, account_type: val})}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="upi">UPI</SelectItem>
+                                  <SelectItem value="bank">Bank Account</SelectItem>
+                                  <SelectItem value="wallet">Wallet</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            {payoutData.account_type === 'upi' && (
+                              <div>
+                                <Label>UPI ID</Label>
+                                <Input value={payoutData.upi_id} onChange={(e) => setPayoutData({...payoutData, upi_id: e.target.value})} placeholder="your@upi" />
+                              </div>
+                            )}
+                            {payoutData.account_type === 'bank' && (
+                              <>
+                                <div>
+                                  <Label>Account Number</Label>
+                                  <Input value={payoutData.account_number} onChange={(e) => setPayoutData({...payoutData, account_number: e.target.value})} placeholder="1234567890" />
+                                </div>
+                                <div>
+                                  <Label>IFSC Code</Label>
+                                  <Input value={payoutData.ifsc_code} onChange={(e) => setPayoutData({...payoutData, ifsc_code: e.target.value})} placeholder="ABCD0123456" />
+                                </div>
+                              </>
+                            )}
+                            <div>
+                              <Label>Account Holder Name</Label>
+                              <Input value={payoutData.account_holder_name} onChange={(e) => setPayoutData({...payoutData, account_holder_name: e.target.value})} placeholder="Full name" />
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <input 
+                                type="checkbox" 
+                                id="is_primary"
+                                checked={payoutData.is_primary}
+                                onChange={(e) => setPayoutData({...payoutData, is_primary: e.target.checked})}
+                              />
+                              <Label htmlFor="is_primary">Set as primary account</Label>
+                            </div>
+                            <Button onClick={handleCreatePayoutAccount} className="w-full">Add Account</Button>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {payoutAccounts.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Wallet className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600 mb-4">No payout accounts yet</p>
+                        <Button onClick={() => setShowPayoutDialog(true)}>Add Your First Account</Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {payoutAccounts.map(account => (
+                          <Card key={account.id} className="border-l-4 border-l-emerald-500">
+                            <CardContent className="p-4">
+                              <div className="flex items-start justify-between">
+                                <div className="space-y-2 flex-1">
+                                  <div className="flex items-center space-x-2">
+                                    <Badge className="capitalize">{account.account_type}</Badge>
+                                    {account.is_primary && <Badge variant="success">Primary</Badge>}
+                                    {account.is_verified && <Badge variant="outline">✓ Verified</Badge>}
+                                  </div>
+                                  <p className="font-medium">{account.account_holder_name}</p>
+                                  {account.upi_id && <p className="text-sm text-gray-600">UPI: {account.upi_id}</p>}
+                                  {account.account_number && (
+                                    <p className="text-sm text-gray-600">
+                                      Account: ****{account.account_number.slice(-4)}
+                                      {account.ifsc_code && ` | IFSC: ${account.ifsc_code}`}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
               {/* Branches Tab */}
               <TabsContent value="branches">
                 {profile && <BranchManagement providerId={profile.id} />}
               </TabsContent>
 
-              {/* Profile Tab */}
+              {/* Profile Tab (removing old placement) */}
               <TabsContent value="profile">
                 <Card data-testid="profile-details-card">
                   <CardHeader>

@@ -5,31 +5,96 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AuthContext, API } from '@/App';
-import { Calendar, Clock, MapPin, User, LogOut, Stethoscope } from 'lucide-react';
+import { Calendar, Clock, MapPin, User, LogOut, Stethoscope, FileText, Upload, Share2, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout } = useContext(AuthContext);
   const [appointments, setAppointments] = useState([]);
+  const [medicalRecords, setMedicalRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showRecordDialog, setShowRecordDialog] = useState(false);
+  const [shareRecordId, setShareRecordId] = useState(null);
+  const [shareProviders, setShareProviders] = useState([]);
+  const [selectedProvider, setSelectedProvider] = useState('');
+  
+  const [recordData, setRecordData] = useState({
+    diagnosis: '',
+    prescription: '',
+    notes: '',
+    appointment_id: ''
+  });
 
   useEffect(() => {
     if (user) {
-      fetchAppointments();
+      fetchData();
     }
   }, [user]);
 
-  const fetchAppointments = async () => {
+  const fetchData = async () => {
     try {
-      const response = await axios.get(`${API}/appointments/user`);
-      setAppointments(response.data);
+      const [apptRes, recordsRes] = await Promise.all([
+        axios.get(`${API}/appointments/user`),
+        axios.get(`${API}/medical-records/patient/${user.id}`)
+      ]);
+      setAppointments(apptRes.data);
+      setMedicalRecords(recordsRes.data);
     } catch (error) {
-      console.error('Failed to fetch appointments:', error);
+      console.error('Failed to fetch data:', error);
     } finally {
       setLoading(false);
     }
   };
+
+  const handleCreateRecord = async () => {
+    try {
+      await axios.post(`${API}/medical-records`, {
+        ...recordData,
+        patient_id: user.id
+      });
+      toast.success('Medical record created successfully!');
+      setShowRecordDialog(false);
+      setRecordData({ diagnosis: '', prescription: '', notes: '', appointment_id: '' });
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to create record');
+    }
+  };
+
+  const handleShareRecord = async () => {
+    if (!selectedProvider) {
+      toast.error('Please select a provider');
+      return;
+    }
+    
+    try {
+      await axios.post(`${API}/medical-records/${shareRecordId}/share`, {
+        provider_ids: [selectedProvider]
+      });
+      toast.success('Record shared successfully!');
+      setShareRecordId(null);
+      setSelectedProvider('');
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to share record');
+    }
+  };
+
+  useEffect(() => {
+    if (shareRecordId) {
+      // Fetch providers for sharing
+      axios.get(`${API}/providers`).then(res => {
+        setShareProviders(res.data);
+      }).catch(err => console.error('Failed to fetch providers:', err));
+    }
+  }, [shareRecordId]);
 
   const handleLogout = () => {
     logout();
@@ -127,13 +192,21 @@ const Dashboard = () => {
           </Card>
         </div>
 
-        {/* Appointments List */}
-        <Card data-testid="appointments-card">
-          <CardHeader>
-            <CardTitle>Your Appointments</CardTitle>
-            <CardDescription>View and manage your healthcare appointments</CardDescription>
-          </CardHeader>
-          <CardContent>
+        {/* Main Tabs */}
+        <Tabs defaultValue="appointments" className="w-full">
+          <TabsList className="mb-6">
+            <TabsTrigger value="appointments">Appointments</TabsTrigger>
+            <TabsTrigger value="records">Medical Records</TabsTrigger>
+          </TabsList>
+
+          {/* Appointments Tab */}
+          <TabsContent value="appointments">
+            <Card data-testid="appointments-card">
+              <CardHeader>
+                <CardTitle>Your Appointments</CardTitle>
+                <CardDescription>View and manage your healthcare appointments</CardDescription>
+              </CardHeader>
+              <CardContent>
             {loading ? (
               <div className="text-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
@@ -158,10 +231,10 @@ const Dashboard = () => {
                     <p className="text-center text-gray-600 py-4" data-testid="no-upcoming">No upcoming appointments</p>
                   ) : (
                     upcomingAppointments.map((appointment) => (
-                      <Card key={appointment.id} className="card-hover" data-testid={`appointment-${appointment.id}`}>
+                      <Card key={appointment.id} className="card-hover cursor-pointer" data-testid={`appointment-${appointment.id}`} onClick={() => navigate(`/appointment/${appointment.id}`)}>
                         <CardContent className="p-4">
                           <div className="flex items-center justify-between">
-                            <div className="space-y-2">
+                            <div className="space-y-2 flex-1">
                               <div className="flex items-center space-x-2">
                                 <Calendar className="w-4 h-4 text-gray-500" />
                                 <span className="font-medium">{appointment.appointment_date}</span>
@@ -176,9 +249,14 @@ const Dashboard = () => {
                                 <p className="text-sm text-gray-600">Notes: {appointment.notes}</p>
                               )}
                             </div>
-                            <Badge className={getStatusColor(appointment.status)} data-testid={`status-${appointment.status}`}>
-                              {appointment.status}
-                            </Badge>
+                            <div className="flex items-center space-x-2">
+                              <Badge className={getStatusColor(appointment.status)} data-testid={`status-${appointment.status}`}>
+                                {appointment.status}
+                              </Badge>
+                              <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`/appointment/${appointment.id}`); }}>
+                                View Details
+                              </Button>
+                            </div>
                           </div>
                         </CardContent>
                       </Card>
@@ -191,10 +269,10 @@ const Dashboard = () => {
                     <p className="text-center text-gray-600 py-4" data-testid="no-past">No past appointments</p>
                   ) : (
                     pastAppointments.map((appointment) => (
-                      <Card key={appointment.id} className="opacity-75" data-testid={`appointment-${appointment.id}`}>
+                      <Card key={appointment.id} className="opacity-75 cursor-pointer hover:opacity-100" data-testid={`appointment-${appointment.id}`} onClick={() => navigate(`/appointment/${appointment.id}`)}>
                         <CardContent className="p-4">
                           <div className="flex items-center justify-between">
-                            <div className="space-y-2">
+                            <div className="space-y-2 flex-1">
                               <div className="flex items-center space-x-2">
                                 <Calendar className="w-4 h-4 text-gray-500" />
                                 <span className="font-medium">{appointment.appointment_date}</span>
@@ -206,9 +284,14 @@ const Dashboard = () => {
                                 <span className="text-sm text-gray-600">Provider ID: {appointment.provider_id}</span>
                               </div>
                             </div>
-                            <Badge className={getStatusColor(appointment.status)}>
-                              {appointment.status}
-                            </Badge>
+                            <div className="flex items-center space-x-2">
+                              <Badge className={getStatusColor(appointment.status)}>
+                                {appointment.status}
+                              </Badge>
+                              <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`/appointment/${appointment.id}`); }}>
+                                View Details
+                              </Button>
+                            </div>
                           </div>
                         </CardContent>
                       </Card>
@@ -219,6 +302,176 @@ const Dashboard = () => {
             )}
           </CardContent>
         </Card>
+      </TabsContent>
+
+      {/* Medical Records Tab */}
+      <TabsContent value="records">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Medical Records</CardTitle>
+                <CardDescription>View and share your medical records</CardDescription>
+              </div>
+              <Dialog open={showRecordDialog} onOpenChange={setShowRecordDialog}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Record
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Create Medical Record</DialogTitle>
+                    <DialogDescription>Add a new medical record to your profile</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="diagnosis">Diagnosis</Label>
+                      <Input
+                        id="diagnosis"
+                        value={recordData.diagnosis}
+                        onChange={(e) => setRecordData({...recordData, diagnosis: e.target.value})}
+                        placeholder="Enter diagnosis"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="prescription">Prescription</Label>
+                      <Textarea
+                        id="prescription"
+                        value={recordData.prescription}
+                        onChange={(e) => setRecordData({...recordData, prescription: e.target.value})}
+                        placeholder="Enter prescription details"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="notes">Notes</Label>
+                      <Textarea
+                        id="notes"
+                        value={recordData.notes}
+                        onChange={(e) => setRecordData({...recordData, notes: e.target.value})}
+                        placeholder="Additional notes"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="appointment">Link to Appointment (Optional)</Label>
+                      <Select 
+                        value={recordData.appointment_id}
+                        onValueChange={(val) => setRecordData({...recordData, appointment_id: val})}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select appointment" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {appointments.map(apt => (
+                            <SelectItem key={apt.id} value={apt.id}>
+                              {apt.appointment_date} - {apt.appointment_time}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button onClick={handleCreateRecord} className="w-full">Create Record</Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {medicalRecords.length === 0 ? (
+              <div className="text-center py-8">
+                <FileText className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-600 mb-4">No medical records yet</p>
+                <Button onClick={() => setShowRecordDialog(true)}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Your First Record
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {medicalRecords.map(record => (
+                  <Card key={record.id} className="border-l-4 border-l-blue-500">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="space-y-2 flex-1">
+                          <div className="flex items-center space-x-2">
+                            <FileText className="w-5 h-5 text-blue-600" />
+                            <span className="font-semibold">Medical Record</span>
+                            <Badge variant={record.is_shared ? "success" : "secondary"}>
+                              {record.is_shared ? 'Shared' : 'Private'}
+                            </Badge>
+                          </div>
+                          {record.diagnosis && (
+                            <div>
+                              <span className="text-sm font-medium text-gray-700">Diagnosis: </span>
+                              <span className="text-sm text-gray-600">{record.diagnosis}</span>
+                            </div>
+                          )}
+                          {record.prescription && (
+                            <div>
+                              <span className="text-sm font-medium text-gray-700">Prescription: </span>
+                              <span className="text-sm text-gray-600">{record.prescription}</span>
+                            </div>
+                          )}
+                          {record.notes && (
+                            <div>
+                              <span className="text-sm font-medium text-gray-700">Notes: </span>
+                              <span className="text-sm text-gray-600">{record.notes}</span>
+                            </div>
+                          )}
+                          <div className="text-xs text-gray-500">
+                            Created: {new Date(record.created_at).toLocaleDateString()}
+                          </div>
+                          {record.shared_with && record.shared_with.length > 0 && (
+                            <div className="text-xs text-gray-500">
+                              Shared with {record.shared_with.length} provider(s)
+                            </div>
+                          )}
+                        </div>
+                        <Dialog open={shareRecordId === record.id} onOpenChange={(open) => !open && setShareRecordId(null)}>
+                          <DialogTrigger asChild>
+                            <Button variant="outline" size="sm" onClick={() => setShareRecordId(record.id)}>
+                              <Share2 className="w-4 h-4 mr-2" />
+                              Share
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Share Medical Record</DialogTitle>
+                              <DialogDescription>Select a provider to share this record with</DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                              <div>
+                                <Label>Select Provider</Label>
+                                <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Choose provider" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {shareProviders.map(provider => (
+                                      <SelectItem key={provider.id} value={provider.id}>
+                                        {provider.name} - {provider.specialty || provider.service_type}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <Button onClick={handleShareRecord} className="w-full">
+                                Share Record
+                              </Button>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ import SearchResults from "@/pages/SearchResults";
 import ProviderDashboard from "@/pages/ProviderDashboard";
 import HospitalDashboard from "@/pages/HospitalDashboard";
 import AdminPanel from "@/pages/AdminPanel";
+import AppointmentDetails from "@/pages/AppointmentDetails";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -139,6 +140,7 @@ function App() {
               <Route path="/search" element={<SearchResults />} />
               <Route path="/provider/:id" element={<ProviderProfile />} />
               <Route path="/book/:providerId" element={user ? <BookingPage /> : <Navigate to="/auth/patient" />} />
+              <Route path="/appointment/:appointmentId" element={user ? <AppointmentDetails /> : <Navigate to="/auth/patient" />} />
               <Route path="/dashboard" element={getDashboardRoute()} />
             </Routes>
           </BrowserRouter>
