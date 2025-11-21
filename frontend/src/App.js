@@ -1,0 +1,152 @@
+import { useState, useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import axios from "axios";
+import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
+import React from 'react';
+
+import "@/App.css";
+import LandingPage from "@/pages/LandingPage";
+import AuthPage from "@/pages/AuthPage";
+import PatientAuth from "@/pages/PatientAuth";
+import BusinessAuth from "@/pages/BusinessAuth";
+import Dashboard from "@/pages/Dashboard";
+import ProviderProfile from "@/pages/ProviderProfile";
+import BookingPage from "@/pages/BookingPage";
+import SearchResults from "@/pages/SearchResults";
+import ProviderDashboard from "@/pages/ProviderDashboard";
+import HospitalDashboard from "@/pages/HospitalDashboard";
+import AdminPanel from "@/pages/AdminPanel";
+import { LanguageProvider } from "@/contexts/LanguageContext";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+export const API = `${BACKEND_URL}/api`;
+
+// Axios interceptor for auth
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const AuthContext = React.createContext();
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  const checkAuth = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const response = await axios.get(`${API}/auth/me`);
+      setUser(response.data);
+    } catch (error) {
+      localStorage.removeItem('token');
+      console.error('Auth check failed:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const login = async (email, password) => {
+    try {
+      const response = await axios.post(`${API}/auth/login`, { email, password });
+      localStorage.setItem('token', response.data.token);
+      setUser(response.data.user);
+      toast.success('Login successful!');
+      return true;
+    } catch (error) {
+      const errorMsg = error.response?.data?.detail 
+        ? (typeof error.response.data.detail === 'string' 
+            ? error.response.data.detail 
+            : 'Login failed')
+        : 'Login failed';
+      toast.error(errorMsg);
+      console.error('Login error:', error.response?.data);
+      return false;
+    }
+  };
+
+  const register = async (userData) => {
+    try {
+      const response = await axios.post(`${API}/auth/register`, userData);
+      localStorage.setItem('token', response.data.token);
+      setUser(response.data.user);
+      toast.success('Registration successful!');
+      return true;
+    } catch (error) {
+      const errorMsg = error.response?.data?.detail 
+        ? (typeof error.response.data.detail === 'string' 
+            ? error.response.data.detail 
+            : 'Registration failed')
+        : 'Registration failed';
+      toast.error(errorMsg);
+      console.error('Registration error:', error.response?.data);
+      return false;
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setUser(null);
+    toast.success('Logged out successfully');
+  };
+
+  // Dashboard routing based on role
+  const getDashboardRoute = () => {
+    if (!user) return <Navigate to="/auth" />;
+    
+    if (user.role === 'admin') {
+      return <AdminPanel />;
+    } else if (user.role === 'hospital') {
+      return <HospitalDashboard />;
+    } else if (['doctor', 'dentist', 'lab', 'ultrasound', 'other_service'].includes(user.role)) {
+      return <ProviderDashboard />;
+    } else {
+      return <Dashboard />;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <LanguageProvider>
+      <AuthContext.Provider value={{ user, login, register, logout }}>
+        <div className="App">
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/auth" element={<AuthPage />} />
+              <Route path="/auth/patient" element={<PatientAuth />} />
+              <Route path="/auth/business" element={<BusinessAuth />} />
+              <Route path="/search" element={<SearchResults />} />
+              <Route path="/provider/:id" element={<ProviderProfile />} />
+              <Route path="/book/:providerId" element={user ? <BookingPage /> : <Navigate to="/auth/patient" />} />
+              <Route path="/dashboard" element={getDashboardRoute()} />
+            </Routes>
+          </BrowserRouter>
+          <Toaster position="top-right" richColors />
+        </div>
+      </AuthContext.Provider>
+    </LanguageProvider>
+  );
+}
+
+export default App;
