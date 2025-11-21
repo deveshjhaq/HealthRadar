@@ -310,7 +310,7 @@ The application will be available at:
 
 ## 📚 API Documentation
 
-See the comprehensive API documentation in the [API Documentation section](#api-documentation) above or access the interactive API docs at http://localhost:8000/docs when running the backend server.
+See the comprehensive API documentation in the [API Endpoints Overview](#-api-endpoints-overview) section above or access the interactive API docs at http://localhost:8000/docs when running the backend server.
 
 ## 🗂️ Project Structure
 
@@ -454,10 +454,13 @@ HealthRadar/
 ## 🧪 Testing
 
 ### Backend Testing
-\`\`\`bash
-# Run backend API tests
+```bash
+# Run backend API tests (from project root)
 python backend_test.py
-\`\`\`
+
+# Or run tests from tests/ directory
+python -m pytest tests/
+```
 
 ### Frontend Testing
 \`\`\`bash
