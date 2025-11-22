@@ -55,7 +55,7 @@ const ProviderProfile = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/')}>
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
+              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
                 <Stethoscope className="w-6 h-6 text-white" />
               </div>
               <span className="text-2xl font-bold text-gray-900">HealthRadar</span>
@@ -67,91 +67,172 @@ const ProviderProfile = () => {
         </div>
       </header>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Info */}
-          <div className="lg:col-span-2 space-y-6">
-            <Card data-testid="provider-main-info">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="flex items-center space-x-3 mb-2">
-                      <CardTitle className="text-3xl">{provider.name}</CardTitle>
-                      <Badge variant="secondary" className="capitalize">{provider.service_type}</Badge>
-                    </div>
+      {/* Hero Section with Provider Main Info */}
+      <div className="bg-white border-b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex items-start space-x-6">
+            {/* Provider Avatar */}
+            <div className="w-32 h-32 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg">
+              <Stethoscope className="w-16 h-16 text-white" />
+            </div>
+
+            {/* Provider Info */}
+            <div className="flex-1">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h1 className="text-4xl font-bold text-gray-900 mb-2">{provider.name}</h1>
+                  <div className="flex items-center space-x-2 mb-3">
                     {provider.specialty && (
-                      <p className="text-lg text-gray-600">{provider.specialty}</p>
+                      <Badge className="bg-blue-100 text-blue-800 text-base px-3 py-1">
+                        {provider.specialty}
+                      </Badge>
+                    )}
+                    {provider.status === 'approved' && (
+                      <Badge className="bg-green-100 text-green-800">
+                        <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        Verified Provider
+                      </Badge>
+                    )}
+                    <Badge variant="outline" className="capitalize">{provider.service_type}</Badge>
+                  </div>
+
+                  {/* Rating & Experience */}
+                  <div className="flex items-center space-x-6">
+                    <div className="flex items-center space-x-2">
+                      <Star className="w-6 h-6 text-yellow-400 fill-yellow-400" />
+                      <span className="text-2xl font-bold">{provider.rating || '4.5'}</span>
+                      <span className="text-gray-600">(120+ reviews)</span>
+                    </div>
+                    {provider.experience_years && (
+                      <div className="flex items-center space-x-2 text-gray-700">
+                        <Clock className="w-5 h-5" />
+                        <span className="font-semibold">{provider.experience_years} years experience</span>
+                      </div>
                     )}
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center space-x-2 text-gray-700">
-                    <MapPin className="w-5 h-5" />
+
+                  {/* Location */}
+                  <div className="flex items-start space-x-2 text-gray-700">
+                    <MapPin className="w-5 h-5 mt-0.5" />
                     <div>
                       <p className="font-medium">{provider.location}</p>
                       <p className="text-sm text-gray-600">{provider.address}</p>
                     </div>
                   </div>
+                </div>
 
-                  {provider.experience_years && (
-                    <div className="flex items-center space-x-2 text-gray-700">
-                      <Clock className="w-5 h-5" />
-                      <span><span className="font-semibold">{provider.experience_years} years</span> of experience</span>
-                    </div>
-                  )}
-
-                  <div className="flex items-center space-x-2">
-                    <Star className="w-5 h-5 text-yellow-400 fill-yellow-400" />
-                    <span className="text-lg font-semibold">{provider.rating.toFixed(1)}</span>
-                    <span className="text-gray-600">(Reviews)</span>
-                  </div>
-
-                  {provider.description && (
-                    <div className="pt-4 border-t">
-                      <h3 className="font-semibold text-gray-900 mb-2">About</h3>
-                      <p className="text-gray-700">{provider.description}</p>
+                {/* Book Button */}
+                <div className="flex space-x-3">
+                  <Button
+                    size="lg"
+                    className="bg-blue-600 hover:bg-blue-700 px-8"
+                    onClick={() => navigate(`/book/${provider.id}`)}
+                  >
+                    <Calendar className="w-5 h-5 mr-2" />
+                    Book Appointment
+                  </Button>
+                  {provider.fees && (
+                    <div className="flex flex-col justify-center px-6 bg-gray-100 rounded-lg">
+                      <p className="text-sm text-gray-600">Consultation Fee</p>
+                      <p className="text-2xl font-bold text-gray-900">₹{provider.fees}</p>
                     </div>
                   )}
                 </div>
-              </CardContent>
-            </Card>
-
-            {/* Reviews Section */}
-            <ReviewSection providerId={id} />
+              </div>
+            </div>
           </div>
+        </div>
 
-          {/* Booking Sidebar */}
-          <div className="lg:col-span-1">
-            <Card className="sticky top-24" data-testid="booking-sidebar">
-              <CardHeader>
-                <CardTitle>Book Appointment</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {provider.fees && (
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Consultation Fee</p>
-                    <p className="text-3xl font-bold text-gray-900">₹{provider.fees}</p>
+        {/* Main Content Tabs */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* About & Details */}
+            <div className="lg:col-span-2 space-y-6">
+              {/* About Section */}
+              {provider.description && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>About {provider.name}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-700 leading-relaxed">{provider.description}</p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Services Offered */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Services Offered</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-3">
+                    {['Consultation', 'Diagnosis', 'Treatment', 'Follow-up Care'].map((service, idx) => (
+                      <div key={idx} className="flex items-center space-x-2 p-3 bg-gray-50 rounded-lg">
+                        <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        <span className="text-sm font-medium">{service}</span>
+                      </div>
+                    ))}
                   </div>
-                )}
+                </CardContent>
+              </Card>
 
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={() => navigate(`/book/${provider.id}`)}
-                  data-testid="book-appointment-btn"
-                >
-                  <Calendar className="w-5 h-5 mr-2" />
-                  Book Appointment
-                </Button>
+              {/* Reviews Section */}
+              <ReviewSection providerId={id} />
+            </div>
 
-                <div className="pt-4 border-t space-y-2">
-                  <p className="text-sm font-medium text-gray-700">Available Timings</p>
-                  <p className="text-sm text-gray-600">Mon - Sat: 9:00 AM - 6:00 PM</p>
-                </div>
-              </CardContent>
-            </Card>
+            {/* Sidebar - Contact & Timing */}
+            <div className="lg:col-span-1 space-y-6">
+              {/* Availability */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Clinic Timings</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 text-sm">
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
+                      <div key={day} className="flex justify-between py-2 border-b last:border-0">
+                        <span className="font-medium text-gray-700">{day}</span>
+                        <span className="text-gray-600">9:00 AM - 6:00 PM</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between py-2">
+                      <span className="font-medium text-gray-700">Sunday</span>
+                      <span className="text-red-600">Closed</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Quick Actions */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Quick Actions</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => navigate(`/book/${provider.id}`)}
+                  >
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Schedule Appointment
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start">
+                    <Phone className="w-4 h-4 mr-2" />
+                    Call Now
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start">
+                    <Mail className="w-4 h-4 mr-2" />
+                    Send Message
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       </div>

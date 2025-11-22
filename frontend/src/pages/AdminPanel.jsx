@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AuthContext, API } from '@/App';
 import { toast } from 'sonner';
-import { Users, UserCog, Building2, Calendar, Stethoscope, LogOut, Shield, Ban, FileText, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { Users, UserCog, Building2, Calendar, Stethoscope, LogOut, Shield, Ban, FileText, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -20,9 +20,13 @@ const AdminPanel = () => {
   const [users, setUsers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [pendingArticles, setPendingArticles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showArticleRejectDialog, setShowArticleRejectDialog] = useState(false);
   const [rejectData, setRejectData] = useState({ providerId: '', reason: '' });
+  const [articleRejectData, setArticleRejectData] = useState({ articleId: '', reason: '' });
+  const [selectedArticle, setSelectedArticle] = useState(null);
 
   useEffect(() => {
     if (user && user.role === 'admin') {
@@ -54,6 +58,14 @@ const AdminPanel = () => {
         setPendingApprovals(approvalsRes.data);
       } catch (err) {
         console.error('Failed to fetch pending approvals:', err);
+      }
+
+      // Fetch pending articles
+      try {
+        const articlesRes = await axios.get(`${API}/admin/pending-articles`);
+        setPendingArticles(articlesRes.data);
+      } catch (err) {
+        console.error('Failed to fetch pending articles:', err);
       }
     } catch (error) {
       console.error('Failed to fetch admin data:', error);
@@ -97,6 +109,34 @@ const AdminPanel = () => {
       fetchAdminData();
     } catch (error) {
       toast.error('Failed to reject provider');
+    }
+  };
+
+  const handleApproveArticle = async (articleId) => {
+    try {
+      await axios.patch(`${API}/admin/articles/${articleId}/approve`);
+      toast.success('Article approved successfully!');
+      fetchAdminData();
+    } catch (error) {
+      toast.error('Failed to approve article');
+    }
+  };
+
+  const handleRejectArticle = async () => {
+    if (!articleRejectData.reason || articleRejectData.reason.length < 10) {
+      toast.error('Rejection reason must be at least 10 characters');
+      return;
+    }
+
+    try {
+      await axios.patch(`${API}/admin/articles/${articleRejectData.articleId}/reject?reason=${encodeURIComponent(articleRejectData.reason)}`);
+      toast.success('Article rejected');
+      setShowArticleRejectDialog(false);
+      setArticleRejectData({ articleId: '', reason: '' });
+      setSelectedArticle(null);
+      fetchAdminData();
+    } catch (error) {
+      toast.error('Failed to reject article');
     }
   };
 
@@ -209,10 +249,11 @@ const AdminPanel = () => {
           </div>
         )}
 
-        {/* Tabs for Users, Pending Approvals and Audit Logs */}
+        {/* Tabs for Users, Pending Approvals, Articles and Audit Logs */}
         <Tabs defaultValue="approvals" className="space-y-6">
           <TabsList>
             <TabsTrigger value="approvals">Pending Approvals ({pendingApprovals.length})</TabsTrigger>
+            <TabsTrigger value="articles">Pending Articles ({pendingArticles.length})</TabsTrigger>
             <TabsTrigger value="users">User Management</TabsTrigger>
             <TabsTrigger value="audit">Audit Logs</TabsTrigger>
           </TabsList>
@@ -344,6 +385,146 @@ const AdminPanel = () => {
                                       variant="destructive"
                                       className="w-full"
                                       disabled={rejectData.reason.length < 10}
+                                    >
+                                      Confirm Rejection
+                                    </Button>
+                                  </div>
+                                </DialogContent>
+                              </Dialog>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Pending Articles Tab */}
+          <TabsContent value="articles">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <FileText className="w-5 h-5 mr-2 text-blue-600" />
+                  Pending Health Articles
+                </CardTitle>
+                <CardDescription>Review and approve/reject health articles from providers</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {pendingArticles.length === 0 ? (
+                  <div className="text-center py-8">
+                    <CheckCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                    <p className="text-gray-600">No pending articles</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {pendingArticles.map((article) => (
+                      <Card key={article.id} className="border-2 border-blue-200">
+                        <CardContent className="p-6">
+                          <div className="space-y-4">
+                            {/* Article Header */}
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center space-x-2 mb-2">
+                                  <h3 className="text-xl font-bold">{article.title}</h3>
+                                  <Badge className="capitalize">{article.category}</Badge>
+                                  <Badge variant="secondary">Pending</Badge>
+                                </div>
+                                <p className="text-gray-700 mb-3">{article.summary}</p>
+                                <div className="flex items-center space-x-4 text-sm text-gray-600">
+                                  <span><strong>Author:</strong> {article.author_name}</span>
+                                  <span className="capitalize"><strong>Type:</strong> {article.author_type}</span>
+                                  {article.author_specialty && (
+                                    <span><strong>Specialty:</strong> {article.author_specialty}</span>
+                                  )}
+                                  <span><strong>Submitted:</strong> {new Date(article.created_at).toLocaleDateString()}</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Article Content Preview */}
+                            <div className="border-t pt-4">
+                              <div className="flex items-center justify-between mb-3">
+                                <h4 className="font-semibold">Article Content</h4>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setSelectedArticle(selectedArticle?.id === article.id ? null : article)}
+                                >
+                                  <Eye className="w-4 h-4 mr-2" />
+                                  {selectedArticle?.id === article.id ? 'Hide' : 'View Full'}
+                                </Button>
+                              </div>
+                              
+                              {selectedArticle?.id === article.id ? (
+                                <div className="prose max-w-none bg-gray-50 p-4 rounded-lg">
+                                  <div className="whitespace-pre-wrap font-serif">{article.content}</div>
+                                  {article.image_url && (
+                                    <img src={article.image_url} alt={article.title} className="mt-4 max-w-md rounded" />
+                                  )}
+                                  {article.tags && article.tags.length > 0 && (
+                                    <div className="mt-4">
+                                      <strong className="text-sm">Tags:</strong>
+                                      <div className="flex flex-wrap gap-2 mt-2">
+                                        {article.tags.map((tag, idx) => (
+                                          <Badge key={idx} variant="outline">{tag}</Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className="text-sm text-gray-600 line-clamp-3">{article.content}</p>
+                              )}
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex items-center space-x-3 pt-4 border-t">
+                              <Button
+                                onClick={() => handleApproveArticle(article.id)}
+                                className="flex-1 bg-green-600 hover:bg-green-700"
+                              >
+                                <CheckCircle className="w-4 h-4 mr-2" />
+                                Approve Article
+                              </Button>
+                              <Dialog open={showArticleRejectDialog && articleRejectData.articleId === article.id} onOpenChange={(open) => !open && setArticleRejectData({ articleId: '', reason: '' })}>
+                                <DialogTrigger asChild>
+                                  <Button
+                                    variant="destructive"
+                                    className="flex-1"
+                                    onClick={() => setArticleRejectData({ articleId: article.id, reason: '' })}
+                                  >
+                                    <XCircle className="w-4 h-4 mr-2" />
+                                    Reject
+                                  </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                  <DialogHeader>
+                                    <DialogTitle>Reject Article</DialogTitle>
+                                    <DialogDescription>
+                                      Please provide a reason for rejection (minimum 10 characters)
+                                    </DialogDescription>
+                                  </DialogHeader>
+                                  <div className="space-y-4">
+                                    <div>
+                                      <Label>Rejection Reason *</Label>
+                                      <Textarea
+                                        value={articleRejectData.reason}
+                                        onChange={(e) => setArticleRejectData({ ...articleRejectData, reason: e.target.value })}
+                                        placeholder="e.g., Content needs more medical references, factual errors found, etc."
+                                        rows={4}
+                                      />
+                                      <p className="text-xs text-gray-500 mt-1">
+                                        {articleRejectData.reason.length}/10 characters minimum
+                                      </p>
+                                    </div>
+                                    <Button
+                                      onClick={handleRejectArticle}
+                                      variant="destructive"
+                                      className="w-full"
+                                      disabled={articleRejectData.reason.length < 10}
                                     >
                                       Confirm Rejection
                                     </Button>

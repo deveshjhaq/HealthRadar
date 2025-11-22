@@ -191,6 +191,7 @@ class Appointment(BaseModel):
     branch_id: Optional[str] = None
     appointment_date: str  # YYYY-MM-DD
     appointment_time: str  # HH:MM
+    consultation_type: str = "in-person"  # in-person, video
     status: str = "pending"  # pending, confirmed, cancelled, completed
     notes: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -201,6 +202,7 @@ class AppointmentCreate(BaseModel):
     branch_id: Optional[str] = None
     appointment_date: str
     appointment_time: str
+    consultation_type: Optional[str] = "in-person"  # in-person, video
     notes: Optional[str] = None
 
 # Branch Model (Case 3)
@@ -421,6 +423,34 @@ class ChatMessage(BaseModel):
 
 class MessageCreate(BaseModel):
     message: str
+
+# Health Article Model
+class Article(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str
+    summary: str  # Short description
+    content: str  # Full article content
+    author_id: str  # Provider/doctor user ID
+    author_name: str
+    author_type: str  # doctor, dentist, lab, etc.
+    author_specialty: Optional[str] = None
+    category: str  # Nutrition, Fitness, Mental Health, Disease Prevention, etc.
+    image_url: Optional[str] = None
+    tags: List[str] = []
+    status: str = "pending"  # pending, approved, rejected
+    rejection_reason: Optional[str] = None
+    views_count: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    published_at: Optional[datetime] = None
+
+class ArticleCreate(BaseModel):
+    title: str
+    summary: str
+    content: str
+    category: str
+    image_url: Optional[str] = None
+    tags: List[str] = []
 
 class SearchQuery(BaseModel):
     service_type: Optional[str] = None
@@ -1876,6 +1906,184 @@ async def get_provider_chats(current_user: dict = Depends(get_current_user)):
     result.sort(key=lambda x: x['last_message']['created_at'] if x['last_message'] else x['appointment']['created_at'], reverse=True)
     
     return result
+
+# ============ HEALTH ARTICLES ROUTES ============
+
+@api_router.post("/articles")
+async def create_article(
+    article_data: ArticleCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create health article (Provider/Doctor only)"""
+    # Check if user is a provider
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=403, detail="Only healthcare providers can publish articles")
+    
+    # Create article
+    article = Article(
+        title=article_data.title,
+        summary=article_data.summary,
+        content=article_data.content,
+        author_id=current_user['id'],
+        author_name=provider['name'],
+        author_type=provider['service_type'],
+        author_specialty=provider.get('specialty'),
+        category=article_data.category,
+        image_url=article_data.image_url,
+        tags=article_data.tags,
+        status="pending"
+    )
+    
+    doc = article.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    if doc.get('published_at'):
+        doc['published_at'] = doc['published_at'].isoformat()
+    
+    await db.articles.insert_one(doc)
+    
+    await log_audit(current_user['id'], "CREATE_ARTICLE", "article", article.id,
+                   {"title": article_data.title, "category": article_data.category})
+    
+    return article
+
+@api_router.get("/articles")
+async def get_articles(
+    category: Optional[str] = None,
+    limit: int = 20,
+    skip: int = 0
+):
+    """Get approved articles (public access)"""
+    query = {"status": "approved"}
+    if category:
+        query['category'] = category
+    
+    articles = await db.articles.find(
+        query,
+        {"_id": 0}
+    ).sort("published_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    for article in articles:
+        if isinstance(article.get('created_at'), str):
+            article['created_at'] = datetime.fromisoformat(article['created_at'])
+        if article.get('published_at') and isinstance(article['published_at'], str):
+            article['published_at'] = datetime.fromisoformat(article['published_at'])
+    
+    return articles
+
+@api_router.get("/articles/{article_id}")
+async def get_article(article_id: str):
+    """Get single article by ID"""
+    article = await db.articles.find_one({"id": article_id, "status": "approved"}, {"_id": 0})
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    # Increment view count
+    await db.articles.update_one(
+        {"id": article_id},
+        {"$inc": {"views_count": 1}}
+    )
+    article['views_count'] = article.get('views_count', 0) + 1
+    
+    if isinstance(article.get('created_at'), str):
+        article['created_at'] = datetime.fromisoformat(article['created_at'])
+    if article.get('published_at') and isinstance(article['published_at'], str):
+        article['published_at'] = datetime.fromisoformat(article['published_at'])
+    
+    return article
+
+@api_router.get("/articles/my-articles/list")
+async def get_my_articles(current_user: dict = Depends(get_current_user)):
+    """Get provider's own articles"""
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=403, detail="Only providers can access this")
+    
+    articles = await db.articles.find(
+        {"author_id": current_user['id']},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(1000)
+    
+    for article in articles:
+        if isinstance(article.get('created_at'), str):
+            article['created_at'] = datetime.fromisoformat(article['created_at'])
+        if article.get('published_at') and isinstance(article['published_at'], str):
+            article['published_at'] = datetime.fromisoformat(article['published_at'])
+    
+    return articles
+
+@api_router.get("/admin/pending-articles")
+async def get_pending_articles(current_user: dict = Depends(get_current_user)):
+    """Get all pending articles for admin approval"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    articles = await db.articles.find(
+        {"status": "pending"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(1000)
+    
+    for article in articles:
+        if isinstance(article.get('created_at'), str):
+            article['created_at'] = datetime.fromisoformat(article['created_at'])
+    
+    return articles
+
+@api_router.patch("/admin/articles/{article_id}/approve")
+async def approve_article(
+    article_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Approve article (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    article = await db.articles.find_one({"id": article_id})
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    await db.articles.update_one(
+        {"id": article_id},
+        {"$set": {
+            "status": "approved",
+            "published_at": datetime.now(timezone.utc).isoformat(),
+            "rejection_reason": None
+        }}
+    )
+    
+    await log_audit(current_user['id'], "APPROVE_ARTICLE", "article", article_id, {})
+    
+    return {"message": "Article approved successfully", "article_id": article_id}
+
+@api_router.patch("/admin/articles/{article_id}/reject")
+async def reject_article(
+    article_id: str,
+    reason: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Reject article with reason (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    if not reason or len(reason.strip()) < 10:
+        raise HTTPException(status_code=400, detail="Rejection reason must be at least 10 characters")
+    
+    article = await db.articles.find_one({"id": article_id})
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    await db.articles.update_one(
+        {"id": article_id},
+        {"$set": {
+            "status": "rejected",
+            "rejection_reason": reason
+        }}
+    )
+    
+    await log_audit(current_user['id'], "REJECT_ARTICLE", "article", article_id,
+                   {"reason": reason})
+    
+    return {"message": "Article rejected", "article_id": article_id, "reason": reason}
 
 # ============ ROOT ROUTES ============
 

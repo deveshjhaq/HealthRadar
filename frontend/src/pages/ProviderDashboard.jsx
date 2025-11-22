@@ -12,10 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AuthContext, API } from '@/App';
 import { toast } from 'sonner';
-import { Calendar, Clock, User, Settings, Plus, MapPin, DollarSign, Stethoscope, LogOut, CheckCircle, XCircle, TrendingUp, RefreshCcw, Tag, Image as ImageIcon, Wallet, MessageCircle } from 'lucide-react';
+import { Calendar, Clock, User, Settings, Plus, MapPin, DollarSign, Stethoscope, LogOut, CheckCircle, XCircle, TrendingUp, RefreshCcw, Tag, Image as ImageIcon, Wallet, MessageCircle, FileText } from 'lucide-react';
 import BranchManagement from '@/pages/BranchManagement';
 import KYCUpload from '@/components/KYCUpload';
 import ProviderChats from '@/components/ProviderChats';
+import ArticlePublisher from '@/components/ArticlePublisher';
 
 const ProviderDashboard = () => {
   const navigate = useNavigate();
@@ -502,11 +503,15 @@ const ProviderDashboard = () => {
 
             {/* Main Content */}
             <Tabs defaultValue="kyc" className="space-y-6">
-              <TabsList className="grid grid-cols-3 lg:grid-cols-10 gap-2">
+              <TabsList className="grid grid-cols-3 lg:grid-cols-11 gap-2">
                 <TabsTrigger value="kyc" data-testid="kyc-tab">KYC/Verify</TabsTrigger>
                 <TabsTrigger value="chats" data-testid="chats-tab">
                   <MessageCircle className="w-4 h-4 mr-1" />
                   Chats
+                </TabsTrigger>
+                <TabsTrigger value="articles" data-testid="articles-tab">
+                  <FileText className="w-4 h-4 mr-1" />
+                  Articles
                 </TabsTrigger>
                 <TabsTrigger value="appointments" data-testid="appointments-tab">Appointments</TabsTrigger>
                 <TabsTrigger value="services" data-testid="services-tab">Services</TabsTrigger>
@@ -531,6 +536,11 @@ const ProviderDashboard = () => {
               {/* Patient Chats Tab */}
               <TabsContent value="chats">
                 <ProviderChats />
+              </TabsContent>
+
+              {/* Articles Tab */}
+              <TabsContent value="articles">
+                <ArticlePublisher />
               </TabsContent>
 
               {/* Appointments Tab */}

@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { API } from '@/App';
 import { toast } from 'sonner';
-import { Stethoscope, Clock } from 'lucide-react';
+import { Stethoscope, Clock, Video, MapPin, CheckCircle } from 'lucide-react';
 import PaymentGateway from '@/components/PaymentGateway';
 
 const BookingPage = () => {
@@ -17,6 +18,7 @@ const BookingPage = () => {
   const [provider, setProvider] = useState(null);
   const [date, setDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState('');
+  const [consultationType, setConsultationType] = useState('in-person'); // 'in-person' or 'video'
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
@@ -54,6 +56,7 @@ const BookingPage = () => {
         provider_id: providerId,
         appointment_date: formattedDate,
         appointment_time: selectedTime,
+        consultation_type: consultationType,
         notes: notes || null
       });
 
@@ -130,8 +133,84 @@ const BookingPage = () => {
             </CardContent>
           </Card>
 
-          {/* Time Slots & Details */}
+          {/* Consultation Type & Time Slots */}
           <div className="space-y-6">
+            {/* Consultation Type */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Consultation Type</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-4">
+                  {/* In-Person */}
+                  <div
+                    className={`relative p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                      consultationType === 'in-person'
+                        ? 'border-blue-600 bg-blue-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                    onClick={() => setConsultationType('in-person')}
+                  >
+                    {consultationType === 'in-person' && (
+                      <div className="absolute top-2 right-2">
+                        <CheckCircle className="w-5 h-5 text-blue-600" />
+                      </div>
+                    )}
+                    <div className="flex flex-col items-center text-center space-y-2">
+                      <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                        consultationType === 'in-person' ? 'bg-blue-600' : 'bg-gray-200'
+                      }`}>
+                        <MapPin className={`w-6 h-6 ${
+                          consultationType === 'in-person' ? 'text-white' : 'text-gray-600'
+                        }`} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-900">In-Person Visit</p>
+                        <p className="text-xs text-gray-600">Visit clinic physically</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Video Consultation */}
+                  <div
+                    className={`relative p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                      consultationType === 'video'
+                        ? 'border-blue-600 bg-blue-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                    onClick={() => setConsultationType('video')}
+                  >
+                    {consultationType === 'video' && (
+                      <div className="absolute top-2 right-2">
+                        <CheckCircle className="w-5 h-5 text-blue-600" />
+                      </div>
+                    )}
+                    <div className="flex flex-col items-center text-center space-y-2">
+                      <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                        consultationType === 'video' ? 'bg-blue-600' : 'bg-gray-200'
+                      }`}>
+                        <Video className={`w-6 h-6 ${
+                          consultationType === 'video' ? 'text-white' : 'text-gray-600'
+                        }`} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-900">Video Consultation</p>
+                        <p className="text-xs text-gray-600">Online video call</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {consultationType === 'video' && (
+                  <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <p className="text-sm text-blue-800">
+                      <strong>Note:</strong> You'll receive a video call link after booking confirmation.
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
             <Card data-testid="time-slots-card">
               <CardHeader>
                 <CardTitle>Select Time</CardTitle>
