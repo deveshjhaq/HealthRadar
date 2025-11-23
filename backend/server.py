@@ -16,9 +16,9 @@ import aiofiles
 import random
 
 # Import services
-from services.payment_service import CashfreePaymentService
-from services.sms_service import Fast2SMSService
-from services.cloudinary_service import CloudinaryService
+from .services.payment_service import CashfreePaymentService
+from .services.sms_service import Fast2SMSService
+from .services.cloudinary_service import CloudinaryService
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -40,8 +40,8 @@ payment_service = CashfreePaymentService()
 sms_service = Fast2SMSService()
 cloudinary_service = CloudinaryService()
 
-# Create upload directories
-UPLOAD_DIR = Path("/app/backend/uploads")
+# Create upload directories (use project-relative path for local dev)
+UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 (UPLOAD_DIR / "documents").mkdir(exist_ok=True)
 (UPLOAD_DIR / "prescriptions").mkdir(exist_ok=True)
