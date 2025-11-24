@@ -3,6 +3,8 @@ import cloudinary
 import cloudinary.uploader
 import cloudinary.api
 from typing import Optional
+import tempfile
+import aiofiles
 
 class CloudinaryService:
     def __init__(self):
