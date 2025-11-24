@@ -3591,6 +3591,315 @@ async def get_service_interest_count(
 async def root():
     return {"message": "HealthRadar API", "version": "1.0"}
 
+# ============================================================
+# SMS & OTP ENDPOINTS
+# ============================================================
+
+# OTP storage (use Redis in production)
+otp_storage = {}
+
+@api_router.post("/sms/send-otp")
+async def send_otp_endpoint(phone: str):
+    """Send OTP to phone number"""
+    try:
+        # Generate 6-digit OTP
+        otp = str(random.randint(100000, 999999))
+        
+        # Store OTP with expiration (5 minutes)
+        otp_storage[phone] = {
+            'otp': otp,
+            'expires_at': datetime.now(timezone.utc) + timedelta(minutes=5)
+        }
+        
+        # Send OTP via SMS
+        result = await sms_service.send_otp(phone, otp)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "message": "OTP sent successfully",
+                "expires_in": 300  # 5 minutes
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to send OTP: {str(e)}")
+
+@api_router.post("/sms/verify-otp")
+async def verify_otp_endpoint(phone: str, otp: str):
+    """Verify OTP"""
+    try:
+        if phone not in otp_storage:
+            raise HTTPException(status_code=400, detail="OTP not found or expired")
+        
+        stored_data = otp_storage[phone]
+        
+        # Check expiration
+        if datetime.now(timezone.utc) > stored_data['expires_at']:
+            del otp_storage[phone]
+            raise HTTPException(status_code=400, detail="OTP expired")
+        
+        # Verify OTP
+        if stored_data['otp'] == otp:
+            del otp_storage[phone]
+            return {
+                "success": True,
+                "message": "OTP verified successfully"
+            }
+        else:
+            raise HTTPException(status_code=400, detail="Invalid OTP")
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@api_router.post("/sms/resend-otp")
+async def resend_otp_endpoint(phone: str):
+    """Resend OTP"""
+    # Clear old OTP and send new one
+    if phone in otp_storage:
+        del otp_storage[phone]
+    
+    return await send_otp_endpoint(phone)
+
+# ============================================================
+# FILE UPLOAD ENDPOINTS (Cloudinary)
+# ============================================================
+
+@api_router.post("/upload/cloudinary")
+async def upload_file_cloudinary(
+    file: UploadFile = File(...),
+    folder: str = "healthradar"
+):
+    """Upload file to Cloudinary"""
+    try:
+        result = await cloudinary_service.upload_file(file, folder)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "url": result['url'],
+                "public_id": result['public_id'],
+                "message": "File uploaded successfully"
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
+
+@api_router.delete("/upload/cloudinary/{public_id:path}")
+async def delete_file_cloudinary(public_id: str):
+    """Delete file from Cloudinary"""
+    try:
+        result = await cloudinary_service.delete_file(public_id)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "message": "File deleted successfully"
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Delete failed: {str(e)}")
+
+# ============================================================
+# LOCATION & MAPPING ENDPOINTS
+# ============================================================
+
+@api_router.get("/location/geocode")
+async def geocode_location(address: str):
+    """Convert address to coordinates using Google Maps API"""
+    try:
+        import aiohttp
+        
+        api_key = os.getenv('GOOGLE_MAPS_API_KEY', 'AIzaSyB04_I8Ods-rQBXR-gx0HdLTq5xVGCp4WY')
+        url = f"https://maps.googleapis.com/maps/api/geocode/json?address={address}&key={api_key}"
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                data = await response.json()
+                
+                if data['status'] == 'OK' and len(data['results']) > 0:
+                    result = data['results'][0]
+                    location = result['geometry']['location']
+                    
+                    return {
+                        "success": True,
+                        "latitude": location['lat'],
+                        "longitude": location['lng'],
+                        "formatted_address": result['formatted_address']
+                    }
+                else:
+                    raise HTTPException(status_code=404, detail="Location not found")
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Geocoding failed: {str(e)}")
+
+@api_router.get("/location/reverse-geocode")
+async def reverse_geocode_location(lat: float, lng: float):
+    """Convert coordinates to address using Google Maps API"""
+    try:
+        import aiohttp
+        
+        api_key = os.getenv('GOOGLE_MAPS_API_KEY', 'AIzaSyB04_I8Ods-rQBXR-gx0HdLTq5xVGCp4WY')
+        url = f"https://maps.googleapis.com/maps/api/geocode/json?latlng={lat},{lng}&key={api_key}"
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                data = await response.json()
+                
+                if data['status'] == 'OK' and len(data['results']) > 0:
+                    result = data['results'][0]
+                    
+                    return {
+                        "success": True,
+                        "address": result['formatted_address'],
+                        "components": result.get('address_components', [])
+                    }
+                else:
+                    raise HTTPException(status_code=404, detail="Address not found")
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Reverse geocoding failed: {str(e)}")
+
+@api_router.get("/providers/nearby")
+async def get_nearby_providers(
+    lat: float,
+    lng: float,
+    radius_km: float = 10,
+    service_type: Optional[str] = None
+):
+    """Get providers within specified radius"""
+    try:
+        import math
+        
+        def calculate_distance(lat1, lon1, lat2, lon2):
+            """Calculate distance between two points using Haversine formula"""
+            R = 6371  # Earth's radius in kilometers
+            
+            lat1_rad = math.radians(lat1)
+            lat2_rad = math.radians(lat2)
+            delta_lat = math.radians(lat2 - lat1)
+            delta_lon = math.radians(lon2 - lon1)
+            
+            a = math.sin(delta_lat/2)**2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon/2)**2
+            c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
+            
+            return R * c
+        
+        # Build query
+        query = {"status": "approved"}
+        if service_type:
+            query["service_type"] = service_type
+        
+        providers = await db.providers.find(query).to_list(1000)
+        
+        nearby_providers = []
+        for provider in providers:
+            if 'latitude' in provider and 'longitude' in provider:
+                distance = calculate_distance(
+                    lat, lng,
+                    provider['latitude'], provider['longitude']
+                )
+                
+                if distance <= radius_km:
+                    provider['distance_km'] = round(distance, 2)
+                    provider['_id'] = str(provider['_id'])
+                    nearby_providers.append(provider)
+        
+        # Sort by distance
+        nearby_providers.sort(key=lambda x: x['distance_km'])
+        
+        return {
+            "success": True,
+            "providers": nearby_providers,
+            "count": len(nearby_providers)
+        }
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+# ============================================================
+# VIDEO CONSULTATION ENDPOINTS
+# ============================================================
+
+@api_router.post("/video/create-room")
+async def create_video_room(appointment_id: str = Form(...)):
+    """Create video consultation room using Jitsi Meet"""
+    try:
+        # Generate unique room name
+        room_name = f"healthradar_{appointment_id}_{uuid.uuid4().hex[:8]}"
+        
+        # Store room info in database
+        room_data = {
+            "room_name": room_name,
+            "appointment_id": appointment_id,
+            "created_at": datetime.now(timezone.utc),
+            "status": "active",
+            "jitsi_url": f"https://meet.jit.si/{room_name}"
+        }
+        
+        await db.video_rooms.insert_one(room_data)
+        
+        return {
+            "success": True,
+            "room_name": room_name,
+            "jitsi_url": room_data['jitsi_url'],
+            "message": "Video room created successfully"
+        }
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Room creation failed: {str(e)}")
+
+# ============================================================
+# NOTIFICATION ENDPOINTS
+# ============================================================
+
+@api_router.post("/notifications/appointment-confirmation")
+async def send_appointment_confirmation(
+    phone: str,
+    appointment_data: dict
+):
+    """Send appointment confirmation SMS"""
+    try:
+        result = await sms_service.send_appointment_confirmation(phone, appointment_data)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "message": "Confirmation sent successfully"
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Notification failed: {str(e)}")
+
+@api_router.post("/notifications/appointment-reminder")
+async def send_appointment_reminder(
+    phone: str,
+    appointment_data: dict
+):
+    """Send appointment reminder SMS"""
+    try:
+        result = await sms_service.send_appointment_reminder(phone, appointment_data)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "message": "Reminder sent successfully"
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Reminder failed: {str(e)}")
+
 # Include router
 app.include_router(api_router)
 

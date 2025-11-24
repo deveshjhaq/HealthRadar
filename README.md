@@ -7,13 +7,18 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **🏥 Multi-Provider Support**: Doctors, Dentists, Labs, Ultrasound Centers, Hospitals, and Other Healthcare Services
 - **📱 End-to-End Patient Journey**: From search and booking to consultation and follow-up
 - **💳 Integrated Payments**: Secure payment processing with Cashfree gateway
-- **🎥 Video Consultations**: Built-in Jitsi Meet video calling
+- **🎥 Video Consultations**: Built-in video calling with Jitsi Meet & ZegoCloud
 - **📄 Medical Records Management**: Complete digital health records system
 - **💬 Real-time Chat**: In-appointment messaging between patients and providers
 - **🌍 Multi-language Support**: Access platform in multiple languages
 - **📊 Advanced Analytics**: Revenue tracking and business insights for providers
 - **✅ KYC Verification**: Complete document verification system for providers
-- **🔔 Smart Notifications**: SMS and in-app notifications for appointments and updates
+- **🔔 Smart Notifications**: SMS and in-app notifications via Fast2SMS
+- **🗺️ Location Services**: Google Maps integration for provider location and distance calculation
+- **☁️ Cloud Storage**: Cloudinary integration for media file management
+- **🔐 Role-Based Access Control**: Comprehensive permission system with employee role support
+- **🏥 Hospital Integration**: Internal provider management and staff approval workflows
+- **📝 Content Management**: Article creation and approval system for healthcare content
 
 ## 🌟 Key Features
 
@@ -34,6 +39,7 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Appointment Details**: View comprehensive appointment information including status and history
 - **Refund Requests**: Request refunds for cancelled or problematic appointments
 - **Document Viewer**: View uploaded medical documents and reports
+- **Coming Soon Services**: Express interest in upcoming healthcare services with notification system
 
 ### For Healthcare Providers (Doctors, Dentists, Labs, Ultrasound Centers)
 - **Provider Profiles**: Create detailed profiles with specialty, experience, fees, and location
@@ -53,6 +59,10 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Video Room Management**: Create and manage video consultation rooms
 - **Provider Chats**: Centralized chat interface to manage conversations with multiple patients
 - **Appointment History**: Complete history of all appointments with filtering options
+- **Linked Services**: Link to other healthcare providers for cross-referral and coordinated care
+- **Provider Settings**: Manage notification preferences, availability, and booking configurations
+- **Financial Summary**: View detailed financial reports and payout account information
+- **Article Publishing**: Create and publish healthcare articles with admin approval workflow
 
 ### For Hospitals
 - **Hospital Profiles**: Create and manage comprehensive hospital information
@@ -61,6 +71,9 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Dashboard**: Hospital-specific dashboard for management with provider oversight
 - **Provider Association**: Link independent providers to hospital organization
 - **Branch Coordination**: Coordinate multiple hospital branches and departments
+- **Internal Provider Management**: Manage hospital-employed providers with approval workflows
+- **Consolidated Appointments**: View and manage appointments across all hospital services
+- **Revenue Analytics**: Track financial performance across all internal providers
 
 ### For Administrators
 - **User Management**: View and manage all users across the platform
@@ -74,21 +87,28 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Offers Management**: Oversee platform-wide promotional offers and coupons
 - **Banner Management**: Create and manage promotional banners for the platform
 - **Refund Administration**: Approve or reject refund requests from patients
+- **Article Moderation**: Review and approve/reject healthcare articles submitted by providers
+- **Coming Soon Management**: Manage upcoming services and view user interest notifications
+- **Role-Based Dashboards**: Specialized dashboards for patients, providers, hospitals, and admins
+- **KYC Document Verification**: Review and approve provider identity and credential documents
 
 ## 📋 System Architecture
 
 ### Backend (FastAPI + MongoDB)
 - **Framework**: FastAPI (Python)
 - **Database**: MongoDB with Motor (async driver)
-- **Authentication**: JWT tokens with bcrypt password hashing
-- **File Storage**: Local storage + Cloudinary integration (optional)
+- **Authentication**: JWT tokens with bcrypt password hashing (72-hour expiration)
+- **File Storage**: Local storage + Cloudinary integration
 - **Payment Gateway**: Cashfree (supports both sandbox and production modes)
 - **SMS Service**: Fast2SMS (OTP, confirmations, reminders)
-- **Video Conferencing**: Jitsi Meet integration
+- **Video Conferencing**: Jitsi Meet + ZegoCloud integration
+- **Location Services**: Google Maps API + Geoapify (backup)
 - **API Documentation**: Auto-generated with FastAPI/Swagger
 - **Async Operations**: Full async/await support with Motor
 - **Code Quality**: Black, Flake8, isort, mypy for linting and formatting
-- **Testing**: Pytest for automated testing
+- **Testing**: Pytest with property-based testing using Hypothesis
+- **Permission System**: Role-based access control with middleware
+- **Audit Trail**: Comprehensive logging of all sensitive operations
 
 ### Frontend (React)
 - **Framework**: React 19
@@ -147,6 +167,16 @@ CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 CLOUDINARY_ENABLED=false  # Set to true to enable Cloudinary
+
+# Google Maps Configuration
+GOOGLE_MAPS_API_KEY=your_google_maps_api_key
+
+# Geoapify Configuration (Backup for location services)
+GEOAPIFY_API_KEY=your_geoapify_api_key
+
+# ZegoCloud Video Configuration
+ZEGOCLOUD_APP_ID=1381103770
+ZEGOCLOUD_SERVER_SECRET=your_zegocloud_server_secret
 ```
 
 #### Frontend Environment Variables (.env in frontend directory)
@@ -288,14 +318,68 @@ The application will be available at:
 - `POST /api/upload/profile-photo` - Upload profile photo
 - `GET /api/documents/user` - Get user documents
 
+### Location Services
+- `GET /api/location/geocode` - Geocode address to coordinates
+- `GET /api/location/reverse-geocode` - Convert coordinates to address
+- `GET /api/providers/nearby` - Find providers within radius
+
 ### Video Consultation
 - `POST /api/video/create-room` - Create video room
 - `GET /api/video/room/{room_id}` - Get room details
+- `POST /api/video/token` - Generate ZegoCloud token
 
 ### Medical Records
 - `POST /api/medical-records` - Create medical record
 - `GET /api/medical-records/patient/{patient_id}` - Get patient records
 - `POST /api/medical-records/{record_id}/share` - Share medical record
+
+### Financial Management
+- `GET /api/analytics/revenue` - Get revenue analytics (restricted for employees)
+- `POST /api/payout-accounts` - Add payout account (restricted for employees)
+- `GET /api/payout-accounts` - Get payout accounts (restricted for employees)
+- `PATCH /api/payout-accounts/{account_id}/set-primary` - Set primary payout account
+- `GET /api/providers/{provider_id}/financial-summary` - Get financial summary (restricted)
+
+### Refund Management
+- `POST /api/refunds` - Request refund
+- `GET /api/refunds/provider` - Get provider refunds
+- `PATCH /api/refunds/{refund_id}/approve` - Approve refund
+
+### Chat & Messaging
+- `POST /api/appointments/{appointment_id}/messages` - Send message in appointment
+- `GET /api/appointments/{appointment_id}/messages` - Get appointment messages
+- `GET /api/chats/provider` - Get all provider chats
+
+### Content Management
+- `POST /api/articles` - Create article
+- `GET /api/articles` - List articles
+- `GET /api/articles/{article_id}` - Get article details
+- `GET /api/articles/my-articles/list` - Get author's articles
+- `GET /api/admin/pending-articles` - List pending articles (admin)
+- `PATCH /api/admin/articles/{article_id}/approve` - Approve article (admin)
+- `PATCH /api/admin/articles/{article_id}/reject` - Reject article (admin)
+
+### Coming Soon Services
+- `POST /api/coming-soon-services` - Create coming soon service (admin)
+- `GET /api/coming-soon-services` - List coming soon services
+- `GET /api/coming-soon-services/{service_id}` - Get service details
+- `PATCH /api/coming-soon-services/{service_id}` - Update service (admin)
+- `DELETE /api/coming-soon-services/{service_id}` - Delete service (admin)
+- `POST /api/coming-soon-services/{service_id}/activate` - Activate service (admin)
+- `POST /api/coming-soon-services/{service_id}/notify-me` - Express interest
+- `GET /api/service-interests/user` - Get user's service interests
+- `DELETE /api/service-interests/{interest_id}` - Remove interest
+- `GET /api/coming-soon-services/{service_id}/interest-count` - Get interest count
+
+### Provider Management (Extended)
+- `PATCH /api/providers/{provider_id}/settings` - Update provider settings (restricted)
+- `POST /api/appointments/{appointment_id}/check-in` - Check in patient (employee accessible)
+
+### Role-Based Dashboards
+- `GET /api/dashboard/patient` - Patient dashboard (end_user only)
+- `GET /api/dashboard/provider` - Provider dashboard (providers only)
+- `GET /api/dashboard/hospital` - Hospital dashboard (hospital only)
+- `GET /api/dashboard/admin` - Admin dashboard (admin only)
 
 ### Offers & Promotions
 - `POST /api/offers` - Create offer
@@ -317,8 +401,9 @@ See the comprehensive API documentation in the [API Endpoints Overview](#-api-en
 ```
 HealthRadar/
 ├── backend/
-│   ├── server.py              # Main FastAPI application
+│   ├── server.py              # Main FastAPI application (3700+ lines)
 │   ├── requirements.txt       # Python dependencies
+│   ├── api_integrations.py    # OTP, Cloudinary, Maps, ZegoCloud integrations
 │   ├── services/
 │   │   ├── payment_service.py # Cashfree payment integration
 │   │   ├── sms_service.py     # Fast2SMS integration
@@ -372,13 +457,30 @@ HealthRadar/
 │   ├── package.json           # Node.js dependencies
 │   ├── tailwind.config.js     # Tailwind CSS configuration
 │   └── craco.config.js        # CRACO configuration
-├── tests/                     # Test files
+├── tests/                     # Comprehensive test suite (35+ test files)
+│   ├── test_role_based_access_control.py
+│   ├── test_dashboard_integration.py
+│   ├── test_employee_role_integration.py
+│   ├── test_permission_middleware.py
+│   ├── test_property_*.py     # Property-based tests with Hypothesis
 │   └── __init__.py
-├── backend_test.py            # Backend API tests
 ├── test_reports/              # Test result reports
+│   └── iteration_1.json
+├── backend_test.py            # Backend API tests
 ├── README.md                  # This file
-└── DEPLOYMENT.md              # Deployment guide
+├── DEPLOYMENT.md              # Deployment guide
+├── ROLE_BASED_ACCESS_CONTROL_IMPLEMENTATION.md
+├── DASHBOARD_IMPLEMENTATION_SUMMARY.md
+├── COMPLETE_API_INTEGRATION_SUMMARY.md
+├── ACTUAL_IMPLEMENTATION_STATUS.md
+└── Additional documentation files for various features
 ```
+
+### For Employees (Limited Operational Access)
+- **Patient Check-In**: Check in patients for appointments with timestamp tracking
+- **Basic Operations**: Perform day-to-day operational tasks without financial access
+- **Restricted Access**: Cannot access financial data, revenue analytics, or high-level settings
+- **Audit Trail**: All employee actions are logged for accountability
 
 ## 📱 Supported User Roles
 
@@ -389,15 +491,25 @@ HealthRadar/
 5. **ultrasound**: Ultrasound/radiology centers
 6. **other_service**: Other healthcare services
 7. **hospital**: Hospital organizations
-8. **admin**: System administrators
+8. **employee**: Limited operational staff (check-in, basic tasks)
+9. **admin**: System administrators
 
 ## 💡 Technical Features
+
+### Core Capabilities
+- **100+ API Endpoints**: Comprehensive REST API covering all healthcare operations
+- **Role-Based Dashboards**: Specialized views for 4 different user types
+- **Property-Based Testing**: 35+ test files with Hypothesis for system invariants
+- **Real-time Notifications**: SMS, in-app, and email notification systems
+- **Multi-Provider Architecture**: Support for 7 different healthcare provider types
+- **Comprehensive Audit Trail**: All sensitive operations logged with user attribution
 
 ### Communication & Notifications
 - **SMS Integration**: OTP verification, appointment confirmations, and reminders via Fast2SMS
 - **In-App Notifications**: Real-time notification system with read/unread tracking
-- **Chat System**: Secure messaging within appointment context
+- **Chat System**: Secure messaging within appointment context with message history
 - **Email Notifications**: Appointment and system email notifications
+- **Service Interest Notifications**: Alert users when coming soon services become available
 
 ### Payment & Financial
 - **Payment Gateway**: Cashfree integration with both sandbox and production support
@@ -408,16 +520,21 @@ HealthRadar/
 
 ### Document & Media Management
 - **File Upload**: Support for images (JPG, PNG, WEBP) and documents (PDF, DOC)
-- **Cloudinary Integration**: Optional cloud storage for media files
-- **Local Storage**: Built-in local file storage system
-- **Medical Records**: Digital health records with sharing capabilities
-- **KYC Documents**: Support for degrees, licenses, IDs, and professional photos
+- **Cloudinary Integration**: Cloud storage for media files with automatic optimization
+- **Local Storage**: Built-in local file storage system as fallback
+- **Medical Records**: Digital health records with sharing capabilities and access control
+- **KYC Documents**: Support for degrees, licenses, IDs, and professional photos with verification status
+- **Document Categorization**: Organized storage for prescriptions, reports, and medical documents
 
 ### Search & Discovery
-- **Advanced Search**: Filter by location, specialty, service type, and name
+- **Advanced Search**: Filter by location, specialty, service type, and name with multi-filter logic
 - **Provider Profiles**: Detailed profiles with ratings, experience, and services
-- **Hospital Listings**: Complete hospital information with staff details
-- **Branch Support**: Multi-location support for providers
+- **Hospital Listings**: Complete hospital information with staff details and internal services
+- **Branch Support**: Multi-location support for providers with branch-specific appointments
+- **Linked Services Filtering**: View only providers linked to a primary healthcare provider
+- **Coming Soon Services**: Browse and express interest in upcoming healthcare services
+- **Distance Calculation**: Find nearby providers using Google Maps geolocation
+- **Approved Providers Only**: Search excludes pending and rejected providers
 
 ### Scheduling & Appointments
 - **Weekly Availability**: Customizable time slots per day of week
@@ -426,30 +543,73 @@ HealthRadar/
 - **Branch Selection**: Book at specific provider branches
 
 ### Video Consultations
-- **Jitsi Integration**: Secure video conferencing
-- **Room Management**: Create and manage video consultation rooms
+- **Jitsi Meet Integration**: Secure video conferencing with screen sharing
+- **ZegoCloud Integration**: Alternative video solution with token-based authentication
+- **Room Management**: Create and manage video consultation rooms with unique identifiers
 - **In-Consultation Chat**: Text chat during video calls
+- **Multi-User Support**: Support for one-on-one consultations
 
 ### Administrative Features
 - **Audit Logs**: Complete activity tracking with user and action details
 - **User Management**: Suspend/activate users and view all platform users
-- **Provider Approval**: Review and verify provider KYC documents
-- **Platform Statistics**: Dashboard with key metrics and analytics
+- **Provider Approval**: Review and verify provider KYC documents with approval/rejection workflow
+- **Platform Statistics**: Dashboard with key metrics and analytics across all user types
 - **Banner Management**: Promotional banners for platform homepage
+- **Article Moderation**: Review and approve healthcare content before publication
+- **Role-Based Dashboards**: Specialized views for patients, providers, hospitals, and admins
+- **Coming Soon Service Management**: Manage upcoming services and track user interest
+- **Permission Middleware**: Fine-grained access control with role and resource validation
+- **Employee Access Control**: Restrict employee access to operational tasks only
 
 ### Internationalization
 - **Multi-language Support**: Built-in i18n with translation files
 - **Language Selector**: Easy language switching for users
 - **Localized Content**: All UI text available in multiple languages
 
+### Location & Maps
+- **Google Maps Integration**: Address geocoding and reverse geocoding
+- **Distance Calculation**: Calculate distance between patient and providers
+- **Nearby Provider Search**: Find providers within specified radius
+- **Map Display**: Interactive maps for provider locations
+- **Geoapify Backup**: Alternative geocoding service for reliability
+
+### Appointment & Booking Features
+- **Consultation Type Validation**: Enforce valid consultation types (in-person/online) per service
+- **Initial Appointment Status**: All appointments start as "pending" for provider review
+- **Branch-Specific Booking**: Book appointments at specific provider branches
+- **Hospital Context Appointments**: Track which hospital facilitated the appointment
+- **Duplicate Review Prevention**: Users can only review appointments once
+- **Appointment Data Completeness**: Comprehensive data capture including patient info and timestamps
+- **Status Workflow**: Track appointments through pending → confirmed → completed → cancelled states
+- **Payment Integration**: Link appointments to payment orders and track payment status
+
+### Provider Relationship Management
+- **Linked Services**: Providers can link to complementary healthcare services
+- **Hospital-Provider Linkage**: Track relationships between hospitals and providers
+- **Independent Provider Flag**: Identify providers not associated with any hospital
+- **Service-Provider Relationship**: Maintain proper foreign key relationships between services and providers
+- **Internal vs External Services**: Distinguish hospital-integrated vs independent services
+
+### Content & Information Management
+- **Healthcare Articles**: Providers can publish educational health content
+- **Article Approval Workflow**: Admin moderation before public visibility
+- **Coming Soon Services**: Manage and promote upcoming service offerings
+- **User Interest Tracking**: Track user interest in unreleased services
+- **Notification System**: Alert interested users when services launch
+
 ## 🔐 Security Features
 
-- **JWT Authentication**: Secure token-based authentication
+- **JWT Authentication**: Secure token-based authentication with 72-hour expiration
 - **Password Hashing**: bcrypt for secure password storage
 - **CORS Protection**: Configurable CORS origins
 - **Input Validation**: Pydantic models for data validation
 - **File Upload Validation**: Type and size restrictions
 - **HTTPS**: SSL/TLS encryption in production
+- **Role-Based Access Control**: Comprehensive permission system with role validation
+- **Resource Ownership Validation**: Ensure users can only access their own data
+- **Permission Middleware**: Fine-grained access control for sensitive operations
+- **Audit Logging**: Track all sensitive operations with user attribution
+- **OTP Verification**: Secure phone number verification via SMS
 
 ## 🧪 Testing
 
@@ -458,9 +618,24 @@ HealthRadar/
 # Run backend API tests (from project root)
 python backend_test.py
 
-# Or run tests from tests/ directory
+# Or run property-based tests from tests/ directory
 python -m pytest tests/
+
+# Run specific test categories
+python -m pytest tests/test_property_*.py  # Property-based tests
+python -m pytest tests/test_role_based_access_control.py  # RBAC tests
+python -m pytest tests/test_dashboard_integration.py  # Dashboard tests
 ```
+
+### Property-Based Testing
+The project uses Hypothesis for property-based testing to verify system invariants:
+- Appointment data completeness
+- Duplicate review prevention
+- Consultation type validation
+- JWT token expiration
+- Password encryption
+- Revenue calculation accuracy
+- And 20+ more property tests
 
 ### Frontend Testing
 \`\`\`bash
