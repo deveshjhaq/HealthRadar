@@ -1,0 +1,4 @@
+# file: C:\Users\deves\Downloads\HealthRadar-main\HealthRadar-main\backend\services\cloudinary_service.py
+# hypothesis_version: 6.148.2
+
+[800, 'CLOUDINARY_API_KEY', 'CLOUDINARY_ENABLED', 'allowed_formats', 'auto', 'doc', 'docx', 'error', 'false', 'folder', 'format', 'gif', 'healthradar', 'height', 'image', 'jpeg', 'jpg', 'pdf', 'png', 'public_id', 'raw', 'resource_type', 'result', 'secure_url', 'success', 'true', 'url', 'webp', 'width']

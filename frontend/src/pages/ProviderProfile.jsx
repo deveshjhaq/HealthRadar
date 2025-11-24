@@ -5,17 +5,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { API } from '@/App';
-import { MapPin, Star, Calendar, Clock, Phone, Mail, Stethoscope } from 'lucide-react';
+import { MapPin, Star, Calendar, Clock, Phone, Mail, Stethoscope, Building2 } from 'lucide-react';
 import ReviewSection from '@/components/ReviewSection';
 
 const ProviderProfile = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [provider, setProvider] = useState(null);
+  const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [branchesLoading, setBranchesLoading] = useState(true);
 
   useEffect(() => {
     fetchProvider();
+    fetchBranches();
   }, [id]);
 
   const fetchProvider = async () => {
@@ -26,6 +29,18 @@ const ProviderProfile = () => {
       console.error('Failed to fetch provider:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchBranches = async () => {
+    try {
+      const response = await axios.get(`${API}/branches/provider/${id}`);
+      setBranches(response.data);
+    } catch (error) {
+      console.error('Failed to fetch branches:', error);
+      setBranches([]);
+    } finally {
+      setBranchesLoading(false);
     }
   };
 
@@ -180,6 +195,74 @@ const ProviderProfile = () => {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Branches Section */}
+              {!branchesLoading && branches.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center space-x-2">
+                      <Building2 className="w-5 h-5" />
+                      <span>Branch Locations</span>
+                      <Badge variant="outline" className="ml-2">{branches.length} {branches.length === 1 ? 'Location' : 'Locations'}</Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {branches.map((branch, idx) => (
+                        <div 
+                          key={branch.id} 
+                          className={`p-4 rounded-lg border ${branch.is_main ? 'bg-blue-50 border-blue-200' : 'bg-gray-50 border-gray-200'}`}
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex items-center space-x-2">
+                              <h3 className="font-semibold text-gray-900">{branch.name}</h3>
+                              {branch.is_main && (
+                                <Badge className="bg-blue-600 text-white text-xs">Main Branch</Badge>
+                              )}
+                            </div>
+                          </div>
+                          
+                          <div className="space-y-2 text-sm">
+                            <div className="flex items-start space-x-2 text-gray-700">
+                              <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                              <div>
+                                <p className="font-medium">{branch.location}</p>
+                                <p className="text-gray-600">{branch.address}</p>
+                              </div>
+                            </div>
+                            
+                            {branch.phone && (
+                              <div className="flex items-center space-x-2 text-gray-700">
+                                <Phone className="w-4 h-4 flex-shrink-0" />
+                                <span>{branch.phone}</span>
+                              </div>
+                            )}
+                            
+                            {branch.email && (
+                              <div className="flex items-center space-x-2 text-gray-700">
+                                <Mail className="w-4 h-4 flex-shrink-0" />
+                                <span>{branch.email}</span>
+                              </div>
+                            )}
+                          </div>
+                          
+                          <div className="mt-3">
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              className="w-full"
+                              onClick={() => navigate(`/book/${provider.id}?branch=${branch.id}`)}
+                            >
+                              <Calendar className="w-4 h-4 mr-2" />
+                              Book at this location
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Reviews Section */}
               <ReviewSection providerId={id} />

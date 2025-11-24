@@ -202,6 +202,7 @@ class AppointmentCreate(BaseModel):
     provider_id: str
     service_id: Optional[str] = None
     branch_id: Optional[str] = None
+    referring_provider_id: Optional[str] = None  # For Case 3: Linked services
     appointment_date: str
     appointment_time: str
     consultation_type: Optional[str] = "in-person"  # in-person, video
@@ -657,11 +658,23 @@ async def search_providers(query: SearchQuery):
     
     providers = await db.providers.find(filter_dict, {"_id": 0}).to_list(1000)
     
-    for p in providers:
+    # Requirement 4.3: Exclude exclusive linked services from general search
+    # Get all exclusive linked service provider IDs
+    exclusive_linked_services = await db.linked_services.find(
+        {"is_exclusive": True},
+        {"_id": 0, "linked_provider_id": 1}
+    ).to_list(1000)
+    
+    exclusive_provider_ids = {ls['linked_provider_id'] for ls in exclusive_linked_services}
+    
+    # Filter out exclusive linked providers
+    filtered_providers = [p for p in providers if p['id'] not in exclusive_provider_ids]
+    
+    for p in filtered_providers:
         if isinstance(p['created_at'], str):
             p['created_at'] = datetime.fromisoformat(p['created_at'])
     
-    return providers
+    return filtered_providers
 
 # ============ HOSPITAL ROUTES ============
 
@@ -760,7 +773,19 @@ async def get_provider_availability(provider_id: str):
 
 @api_router.post("/appointments", response_model=Appointment)
 async def create_appointment(appt_data: AppointmentCreate, current_user: dict = Depends(get_current_user)):
-    appt_obj = Appointment(user_id=current_user['id'], **appt_data.model_dump())
+    # Get provider to check if it's linked to a hospital (Requirement 2.4)
+    provider = await db.providers.find_one({"id": appt_data.provider_id}, {"_id": 0})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
+    # Create appointment data dict
+    appt_dict = appt_data.model_dump()
+    
+    # Capture hospital context if provider is linked to a hospital (Requirement 2.4)
+    if provider.get('parent_hospital_id'):
+        appt_dict['hospital_id'] = provider['parent_hospital_id']
+    
+    appt_obj = Appointment(user_id=current_user['id'], **appt_dict)
     
     doc = appt_obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
@@ -949,6 +974,48 @@ async def delete_linked_service(linked_service_id: str, current_user: dict = Dep
         raise HTTPException(status_code=404, detail="Linked service not found")
     
     return {"message": "Linked service relationship deleted successfully"}
+
+@api_router.get("/providers/booking-context/{primary_provider_id}", response_model=List[Provider])
+async def get_providers_for_booking(primary_provider_id: str, service_type: Optional[str] = None):
+    """
+    Get filtered providers for booking flow based on primary provider context.
+    Requirement 4.2: When booking with a primary provider, show only linked services
+    and filter out non-linked providers of same type.
+    
+    Args:
+        primary_provider_id: The ID of the primary provider initiating the booking
+        service_type: Optional service type filter (doctor, lab, dentist, ultrasound, other)
+    
+    Returns:
+        List of providers that are linked to the primary provider, optionally filtered by service type
+    """
+    # Get all linked service relationships for this primary provider
+    query = {"primary_provider_id": primary_provider_id}
+    if service_type:
+        query["service_type"] = service_type
+    
+    linked_services = await db.linked_services.find(query, {"_id": 0}).to_list(1000)
+    
+    if not linked_services:
+        return []
+    
+    # Get the linked provider IDs
+    linked_provider_ids = [ls['linked_provider_id'] for ls in linked_services]
+    
+    # Fetch only the linked providers (filtering out non-linked providers)
+    provider_query = {
+        "id": {"$in": linked_provider_ids},
+        "status": "approved"  # Only show approved providers
+    }
+    
+    providers = await db.providers.find(provider_query, {"_id": 0}).to_list(1000)
+    
+    # Convert timestamps
+    for p in providers:
+        if isinstance(p['created_at'], str):
+            p['created_at'] = datetime.fromisoformat(p['created_at'])
+    
+    return providers
 
 # ============ REVIEW ROUTES ============
 

@@ -13,6 +13,7 @@ import BusinessAuth from "@/pages/BusinessAuth";
 import Dashboard from "@/pages/Dashboard";
 import ProviderProfile from "@/pages/ProviderProfile";
 import BookingPage from "@/pages/BookingPage";
+import LinkedServiceBooking from "@/pages/LinkedServiceBooking";
 import SearchResults from "@/pages/SearchResults";
 import ProviderDashboard from "@/pages/ProviderDashboard";
 import HospitalDashboard from "@/pages/HospitalDashboard";
@@ -143,6 +144,7 @@ function App() {
               <Route path="/articles/:id" element={<ArticlesPage />} />
               <Route path="/provider/:id" element={<ProviderProfile />} />
               <Route path="/book/:providerId" element={user ? <BookingPage /> : <Navigate to="/auth/patient" />} />
+              <Route path="/book-linked/:primaryProviderId" element={user ? <LinkedServiceBooking /> : <Navigate to="/auth/patient" />} />
               <Route path="/appointment/:appointmentId" element={user ? <AppointmentDetails /> : <Navigate to="/auth/patient" />} />
               <Route path="/dashboard" element={getDashboardRoute()} />
             </Routes>

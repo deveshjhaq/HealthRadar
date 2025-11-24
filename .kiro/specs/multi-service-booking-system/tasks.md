@@ -8,7 +8,12 @@
 
 - [x] 2. Hospital-integrated services (Case 1)
 
+
+
+
 - [x] 2.1 Implement hospital-provider linking
+
+
   - Update provider creation to accept parent_hospital_id
   - Add validation to ensure hospital exists before linking
   - _Requirements: 2.2_
@@ -18,17 +23,40 @@
   - Filter providers by parent_hospital_id
   - _Requirements: 2.3_
 
-- [ ] 2.3 Write property test for hospital-provider linkage
+- [x] 2.3 Write property test for hospital-provider linkage
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
   - **Property 3: Hospital-provider linkage**
   - **Validates: Requirements 2.2**
 
-- [ ] 2.4 Write property test for hospital internal services display
+- [x] 2.4 Write property test for hospital internal services display
+
+
   - **Property 4: Hospital internal services display**
   - **Validates: Requirements 2.3**
 
 - [x] 2.5 Update appointment model to store hospital_id
+
+
   - Add hospital_id field to Appointment model
   - Update appointment creation to capture hospital context
   - _Requirements: 2.4_
@@ -40,7 +68,12 @@
   - Add logic in provider creation endpoint
   - _Requirements: 3.1_
 
-- [ ] 3.2 Write property test for independent provider flag
+- [x] 3.2 Write property test for independent provider flag
+
+
+
+
+
   - **Property 5: Independent provider flag**
   - **Validates: Requirements 3.1**
 
@@ -49,7 +82,12 @@
   - Ensure independent providers appear in type-based searches
   - _Requirements: 3.2_
 
-- [ ] 3.4 Write property test for independent providers in search
+- [x] 3.4 Write property test for independent providers in search
+
+
+
+
+
   - **Property 6: Independent providers in search**
   - **Validates: Requirements 3.2**
 
@@ -62,21 +100,39 @@
   - Create GET endpoint to fetch linked services for a provider
   - _Requirements: 4.1_
 
-- [ ] 4.2 Implement linked service filtering in booking flow
+- [x] 4.2 Implement linked service filtering in booking flow
+
+
+
   - When booking with a primary provider, show only linked services
   - Filter out non-linked providers of same type
   - _Requirements: 4.2_
 
-- [ ] 4.3 Write property test for linked service filtering
+- [x] 4.3 Write property test for linked service filtering
+
+
+
+
+
   - **Property 7: Linked service filtering**
   - **Validates: Requirements 4.2**
+-
 
-- [ ] 4.4 Implement restricted service exclusion from general search
+- [x] 4.4 Implement restricted service exclusion from general search
+
+
+
+
   - Add is_exclusive flag to LinkedService
   - Exclude exclusive linked services from general search results
   - _Requirements: 4.3_
 
-- [ ] 4.5 Write property test for restricted services exclusion
+- [x] 4.5 Write property test for restricted services exclusion
+
+
+
+
+
   - **Property 8: Restricted services exclusion**
   - **Validates: Requirements 4.3**
 
@@ -93,11 +149,17 @@
   - Implement DELETE /branches/{branch_id} endpoint
   - _Requirements: 5.1, 5.5_
 
-- [ ] 5.2 Write property test for branch data persistence
+- [x] 5.2 Write property test for branch data persistence
+
+
   - **Property 9: Branch data persistence**
   - **Validates: Requirements 5.1**
 
-- [ ] 5.3 Update provider profile to display branches
+- [x] 5.3 Update provider profile to display branches
+
+
+
+
   - Fetch and display all branches when viewing provider
   - Show branch locations on map (if applicable)
   - _Requirements: 5.2_
@@ -107,7 +169,12 @@
   - Allow users to select branch during booking
   - _Requirements: 5.3_
 
-- [ ] 5.5 Write property test for branch selection in appointments
+- [x] 5.5 Write property test for branch selection in appointments
+
+
+
+
+
   - **Property 10: Branch selection in appointments**
   - **Validates: Requirements 5.3**
 
@@ -116,8 +183,13 @@
   - Support simultaneous filtering by type, location, specialty, name
   - Implement AND logic for multiple filters
   - _Requirements: 7.5_
+-
 
-- [ ] 6.2 Write property test for multi-filter AND logic
+- [x] 6.2 Write property test for multi-filter AND logic
+
+
+
+
   - **Property 11: Multi-filter AND logic**
   - **Validates: Requirements 7.5**
 
@@ -125,17 +197,45 @@
   - Ensure non-admin users only see approved providers
   - Add status check in search queries
   - _Requirements: 7.6_
+-
 
-- [ ] 6.4 Write property test for approved providers only in search
+- [x] 6.4 Write property test for approved providers only in search
+
+
+
+
+
+
+
   - **Property 12: Approved providers only in search**
   - **Validates: Requirements 7.6**
 
-- [ ] 6.5 Write property test for pending provider search exclusion
+- [x] 6.5 Write property test for pending provider search exclusion
+
+
+
+
+
+
+
+
+
+
+
+
   - **Property 16: Pending provider search exclusion**
   - **Validates: Requirements 10.4**
+-
 
 - [ ] 7. Role-based access control enhancements
-- [ ] 7.1 Implement role-specific dashboard endpoints
+
+
+
+
+
+- [-] 7.1 Implement role-specific dashboard endpoints
+
+
   - Create /dashboard/patient endpoint with patient-specific data
   - Create /dashboard/provider endpoint with provider-specific data
   - Create /dashboard/hospital endpoint with hospital-specific data
@@ -143,12 +243,14 @@
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
 
 - [ ] 7.2 Implement employee role with limited permissions
+
   - Add employee role to UserRole enum
   - Restrict employee access to basic operations only
   - Prevent employees from accessing financial data and settings
   - _Requirements: 6.6_
 
 - [ ] 7.3 Implement permission checking middleware
+
   - Create decorator for role-based endpoint protection
   - Validate user role before allowing access to resources
   - _Requirements: 6.1-6.7_
@@ -160,6 +262,7 @@
   - _Requirements: 8.1_
 
 - [ ] 8.2 Write property test for appointment data completeness
+
   - **Property 13: Appointment data completeness**
   - **Validates: Requirements 8.1**
 
@@ -169,26 +272,33 @@
   - _Requirements: 8.5_
 
 - [ ] 8.4 Write property test for initial appointment status
+
   - **Property 14: Initial appointment status**
   - **Validates: Requirements 8.5**
 
 - [ ] 9. Service and provider data integrity
+
 - [ ] 9.1 Implement service-provider relationship validation
+
   - Ensure each service has exactly one provider
   - Validate provider exists when creating service
   - _Requirements: 9.5_
 
 - [ ] 9.2 Write property test for service-provider one-to-one relationship
+
   - **Property 15: Service-provider one-to-one relationship**
   - **Validates: Requirements 9.5**
 
 - [ ] 10. Payment and refund enhancements
+
 - [ ] 10.1 Implement payment success handler
+
   - Update appointment status to "confirmed" on successful payment
   - Store payment transaction details
   - _Requirements: 11.2_
 
 - [ ] 10.2 Write property test for payment success triggers confirmation
+
   - **Property 17: Payment success triggers confirmation**
   - **Validates: Requirements 11.2**
 
