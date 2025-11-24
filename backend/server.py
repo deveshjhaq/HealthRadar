@@ -189,6 +189,8 @@ class Appointment(BaseModel):
     provider_id: str
     service_id: Optional[str] = None
     branch_id: Optional[str] = None
+    hospital_id: Optional[str] = None  # For Case 1: Hospital-integrated services
+    referring_provider_id: Optional[str] = None  # For Case 3: Linked services
     appointment_date: str  # YYYY-MM-DD
     appointment_time: str  # HH:MM
     consultation_type: str = "in-person"  # in-person, video
@@ -226,6 +228,30 @@ class BranchCreate(BaseModel):
     phone: str
     email: Optional[EmailStr] = None
     is_main: bool = False
+
+# LinkedService Model (Case 3: Linked and Restricted Services)
+class LinkedService(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    primary_provider_id: str
+    linked_provider_id: str
+    service_type: str
+    is_exclusive: bool = False  # If true, linked service is restricted from general search
+    restrictions: dict = Field(default_factory=lambda: {
+        "only_through_referral": False,
+        "visible_in_search": True
+    })
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class LinkedServiceCreate(BaseModel):
+    primary_provider_id: str
+    linked_provider_id: str
+    service_type: str
+    is_exclusive: bool = False
+    restrictions: dict = Field(default_factory=lambda: {
+        "only_through_referral": False,
+        "visible_in_search": True
+    })
 
 # Review Model
 class Review(BaseModel):
@@ -567,7 +593,20 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 
 @api_router.post("/providers", response_model=Provider)
 async def create_provider(provider_data: ProviderCreate, current_user: dict = Depends(get_current_user)):
-    provider_obj = Provider(user_id=current_user['id'], **provider_data.model_dump())
+    # Create provider data dict
+    provider_dict = provider_data.model_dump()
+    
+    # Set is_independent based on parent_hospital_id (Requirement 3.1)
+    # If parent_hospital_id is None, provider is independent
+    provider_dict['is_independent'] = provider_dict.get('parent_hospital_id') is None
+    
+    # Validate hospital exists if parent_hospital_id is provided (Requirement 2.2)
+    if provider_dict.get('parent_hospital_id'):
+        hospital = await db.hospitals.find_one({"id": provider_dict['parent_hospital_id']}, {"_id": 0})
+        if not hospital:
+            raise HTTPException(status_code=404, detail="Hospital not found")
+    
+    provider_obj = Provider(user_id=current_user['id'], **provider_dict)
     
     doc = provider_obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
@@ -804,6 +843,112 @@ async def delete_branch(branch_id: str, current_user: dict = Depends(get_current
         raise HTTPException(status_code=404, detail="Branch not found")
     
     return {"message": "Branch deleted successfully"}
+
+# ============ LINKED SERVICE ROUTES (Case 3) ============
+
+@api_router.post("/linked-services", response_model=LinkedService)
+async def create_linked_service(linked_service_data: LinkedServiceCreate, current_user: dict = Depends(get_current_user)):
+    """
+    Create a linked service relationship between a primary provider and a linked provider.
+    Requirement 4.1: Store relationship between primary provider and linked service provider
+    """
+    # Validate that both providers exist
+    primary_provider = await db.providers.find_one({"id": linked_service_data.primary_provider_id}, {"_id": 0})
+    if not primary_provider:
+        raise HTTPException(status_code=404, detail="Primary provider not found")
+    
+    linked_provider = await db.providers.find_one({"id": linked_service_data.linked_provider_id}, {"_id": 0})
+    if not linked_provider:
+        raise HTTPException(status_code=404, detail="Linked provider not found")
+    
+    # Check if relationship already exists
+    existing = await db.linked_services.find_one({
+        "primary_provider_id": linked_service_data.primary_provider_id,
+        "linked_provider_id": linked_service_data.linked_provider_id
+    })
+    
+    if existing:
+        raise HTTPException(status_code=400, detail="Linked service relationship already exists")
+    
+    linked_service_obj = LinkedService(**linked_service_data.model_dump())
+    
+    doc = linked_service_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.linked_services.insert_one(doc)
+    
+    return linked_service_obj
+
+@api_router.get("/linked-services/primary/{primary_provider_id}", response_model=List[Provider])
+async def get_linked_services_for_provider(primary_provider_id: str):
+    """
+    Get all linked services for a primary provider.
+    Requirement 4.2: Display only linked services associated with primary provider
+    """
+    # Get all linked service relationships for this primary provider
+    linked_services = await db.linked_services.find(
+        {"primary_provider_id": primary_provider_id},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    if not linked_services:
+        return []
+    
+    # Get the linked provider details
+    linked_provider_ids = [ls['linked_provider_id'] for ls in linked_services]
+    
+    providers = await db.providers.find(
+        {"id": {"$in": linked_provider_ids}},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    for p in providers:
+        if isinstance(p['created_at'], str):
+            p['created_at'] = datetime.fromisoformat(p['created_at'])
+    
+    return providers
+
+@api_router.get("/linked-services/check/{provider_id}")
+async def check_if_provider_is_linked(provider_id: str):
+    """
+    Check if a provider is linked (restricted) to any primary provider.
+    Requirement 4.3: Exclude restricted linked services from general search
+    """
+    # Check if this provider is linked as an exclusive service
+    linked_service = await db.linked_services.find_one(
+        {
+            "linked_provider_id": provider_id,
+            "is_exclusive": True
+        },
+        {"_id": 0}
+    )
+    
+    return {
+        "is_linked": linked_service is not None,
+        "is_exclusive": linked_service.get('is_exclusive', False) if linked_service else False,
+        "primary_provider_id": linked_service.get('primary_provider_id') if linked_service else None
+    }
+
+@api_router.get("/linked-services", response_model=List[LinkedService])
+async def get_all_linked_services(current_user: dict = Depends(get_current_user)):
+    """Get all linked service relationships (admin or provider access)"""
+    linked_services = await db.linked_services.find({}, {"_id": 0}).to_list(1000)
+    
+    for ls in linked_services:
+        if isinstance(ls['created_at'], str):
+            ls['created_at'] = datetime.fromisoformat(ls['created_at'])
+    
+    return linked_services
+
+@api_router.delete("/linked-services/{linked_service_id}")
+async def delete_linked_service(linked_service_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete a linked service relationship"""
+    result = await db.linked_services.delete_one({"id": linked_service_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Linked service not found")
+    
+    return {"message": "Linked service relationship deleted successfully"}
 
 # ============ REVIEW ROUTES ============
 
@@ -2107,6 +2252,102 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+@app.on_event("startup")
+async def startup_db_client():
+    """Initialize database indexes on startup"""
+    try:
+        # Create compound index on providers for optimized search queries
+        # Supports filtering by status, service_type, and location
+        await db.providers.create_index([
+            ("status", 1),
+            ("service_type", 1),
+            ("location", 1)
+        ], name="provider_search_idx")
+        
+        # Create index on appointments for user queries
+        # Supports filtering by user_id, status, and appointment_date
+        await db.appointments.create_index([
+            ("user_id", 1),
+            ("status", 1),
+            ("appointment_date", 1)
+        ], name="appointment_user_idx")
+        
+        # Create index on providers for hospital queries (Case 1)
+        # Supports fetching all providers within a hospital
+        await db.providers.create_index([
+            ("parent_hospital_id", 1)
+        ], name="provider_hospital_idx")
+        
+        # Create text index on providers for name and specialty search
+        # Supports text-based search queries
+        await db.providers.create_index([
+            ("name", "text"),
+            ("specialty", "text")
+        ], name="provider_text_idx")
+        
+        # Create index on linked_services for primary provider queries (Case 3)
+        # Supports fetching linked services for a provider
+        await db.linked_services.create_index([
+            ("primary_provider_id", 1)
+        ], name="linked_service_primary_idx")
+        
+        # Create index on linked_services for linked provider queries
+        # Supports checking if a provider is linked
+        await db.linked_services.create_index([
+            ("linked_provider_id", 1)
+        ], name="linked_service_linked_idx")
+        
+        # Create index on appointments for provider queries
+        # Supports fetching appointments for a provider
+        await db.appointments.create_index([
+            ("provider_id", 1),
+            ("appointment_date", 1)
+        ], name="appointment_provider_idx")
+        
+        # Create index on branches for provider queries
+        # Supports fetching all branches for a provider
+        await db.branches.create_index([
+            ("provider_id", 1)
+        ], name="branch_provider_idx")
+        
+        # Create index on reviews for provider queries
+        # Supports fetching reviews for a provider
+        await db.reviews.create_index([
+            ("provider_id", 1)
+        ], name="review_provider_idx")
+        
+        # Create compound index on reviews for duplicate prevention
+        # Supports checking if user already reviewed a provider
+        await db.reviews.create_index([
+            ("user_id", 1),
+            ("provider_id", 1)
+        ], unique=True, name="review_unique_idx")
+        
+        # Create index on notifications for user queries
+        # Supports fetching notifications for a user
+        await db.notifications.create_index([
+            ("user_id", 1),
+            ("created_at", -1)
+        ], name="notification_user_idx")
+        
+        # Create index on medical_records for patient queries
+        # Supports fetching medical records for a patient
+        await db.medical_records.create_index([
+            ("patient_id", 1)
+        ], name="medical_record_patient_idx")
+        
+        # Create index on chat_messages for appointment queries
+        # Supports fetching messages for an appointment
+        await db.chat_messages.create_index([
+            ("appointment_id", 1),
+            ("created_at", 1)
+        ], name="chat_message_appointment_idx")
+        
+        logger.info("Database indexes created successfully")
+    except Exception as e:
+        logger.error(f"Error creating database indexes: {e}")
+        # Don't fail startup if indexes already exist
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
