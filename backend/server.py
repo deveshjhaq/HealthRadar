@@ -6,7 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from pydantic import BaseModel, Field, ConfigDict, EmailStr, field_validator
 from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -63,6 +63,7 @@ class UserRole(str):
     OTHER_SERVICE = "other_service"
     HOSPITAL = "hospital"
     ADMIN = "admin"
+    EMPLOYEE = "employee"  # Requirement 6.6: Limited operational access
 
 class ServiceType(str):
     DOCTOR = "doctor"
@@ -197,6 +198,14 @@ class Appointment(BaseModel):
     status: str = "pending"  # pending, confirmed, cancelled, completed
     notes: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    
+    @field_validator('consultation_type')
+    @classmethod
+    def validate_consultation_type(cls, v):
+        """Validate consultation_type is either 'in-person' or 'video' (Requirement 18.5)"""
+        if v not in ["in-person", "video"]:
+            raise ValueError("consultation_type must be either 'in-person' or 'video'")
+        return v
 
 class AppointmentCreate(BaseModel):
     provider_id: str
@@ -207,6 +216,14 @@ class AppointmentCreate(BaseModel):
     appointment_time: str
     consultation_type: Optional[str] = "in-person"  # in-person, video
     notes: Optional[str] = None
+    
+    @field_validator('consultation_type')
+    @classmethod
+    def validate_consultation_type(cls, v):
+        """Validate consultation_type is either 'in-person' or 'video' (Requirement 18.5)"""
+        if v is not None and v not in ["in-person", "video"]:
+            raise ValueError("consultation_type must be either 'in-person' or 'video'")
+        return v
 
 # Branch Model (Case 3)
 class Branch(BaseModel):
@@ -326,6 +343,21 @@ class AuditLog(BaseModel):
     device_info: Optional[str] = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# Payment Model
+class Payment(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    order_id: str
+    appointment_id: str
+    user_id: str
+    amount: float
+    status: str = "pending"  # pending, completed, failed
+    payment_session_id: Optional[str] = None
+    transaction_id: Optional[str] = None
+    payment_method: Optional[str] = None
+    paid_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # Refund Model
 class Refund(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -442,14 +474,42 @@ class DocumentUpload(BaseModel):
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    appointment_id: str
-    sender_id: str
-    sender_role: str  # patient, provider
-    message: str
+    appointment_id: str = Field(..., description="Each message must have exactly one appointment_id", min_length=1)
+    sender_id: str = Field(..., min_length=1)
+    sender_role: str = Field(..., pattern="^(patient|provider)$")  # patient, provider
+    message: str = Field(..., min_length=1, max_length=5000)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    
+    @field_validator('appointment_id', 'sender_id')
+    @classmethod
+    def validate_uuid_format(cls, v):
+        """Validate that appointment_id and sender_id are valid UUIDs"""
+        if not v:
+            raise ValueError("Field cannot be empty")
+        try:
+            uuid.UUID(v)
+        except (ValueError, TypeError):
+            raise ValueError("Must be a valid UUID format")
+        return v
+    
+    @field_validator('message')
+    @classmethod
+    def validate_message_content(cls, v):
+        """Validate message content is not empty or just whitespace"""
+        if not v or not v.strip():
+            raise ValueError("Message content cannot be empty or just whitespace")
+        return v.strip()
 
 class MessageCreate(BaseModel):
-    message: str
+    message: str = Field(..., min_length=1, max_length=5000)
+    
+    @field_validator('message')
+    @classmethod
+    def validate_message_content(cls, v):
+        """Validate message content is not empty or just whitespace"""
+        if not v or not v.strip():
+            raise ValueError("Message content cannot be empty or just whitespace")
+        return v.strip()
 
 # Health Article Model
 class Article(BaseModel):
@@ -484,6 +544,65 @@ class SearchQuery(BaseModel):
     location: Optional[str] = None
     specialty: Optional[str] = None
     name: Optional[str] = None
+
+# OTP Model
+class OTP(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    phone: str
+    code: str
+    purpose: str = "verification"  # verification, password_reset, etc.
+    is_verified: bool = False
+    expires_at: datetime
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class OTPRequest(BaseModel):
+    phone: str
+    purpose: str = "verification"
+
+class OTPVerify(BaseModel):
+    phone: str
+    code: str
+    purpose: str = "verification"
+
+# Coming Soon Service Model (Requirements 35.1, 35.4)
+class ComingSoonService(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    description: str
+    icon: Optional[str] = None
+    expected_launch_date: Optional[str] = None  # ISO date string
+    category: str
+    is_active: bool = False  # When activated, service moves to active
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ComingSoonServiceCreate(BaseModel):
+    name: str
+    description: str
+    icon: Optional[str] = None
+    expected_launch_date: Optional[str] = None
+    category: str
+
+class ComingSoonServiceUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    icon: Optional[str] = None
+    expected_launch_date: Optional[str] = None
+    category: Optional[str] = None
+
+# Service Interest Model (Requirements 21.3, 35.5)
+class ServiceInterest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    service_id: str  # ComingSoonService ID
+    notified: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ServiceInterestCreate(BaseModel):
+    service_id: str
 
 # ============ HELPER FUNCTIONS ============
 
@@ -540,6 +659,210 @@ async def log_audit(user_id: str, action: str, resource_type: str, resource_id: 
     }
     
     await db.audit_logs.insert_one(audit_log)
+
+def can_access_financial_data(user: dict) -> bool:
+    """Check if user role can access financial data (Requirement 6.6)"""
+    # Employees cannot access financial data
+    restricted_roles = ['employee']
+    return user.get('role') not in restricted_roles
+
+def can_access_settings(user: dict) -> bool:
+    """Check if user role can access settings (Requirement 6.6)"""
+    # Employees cannot access high-level settings
+    restricted_roles = ['employee']
+    return user.get('role') not in restricted_roles
+
+def can_perform_basic_operations(user: dict) -> bool:
+    """Check if user can perform basic operations (Requirement 6.6)"""
+    # Employees can perform basic operations like check-in
+    return True  # All authenticated users can perform basic operations
+
+def generate_otp() -> str:
+    """Generate random 6-digit numeric OTP code (Requirement 15.1)"""
+    return str(random.randint(100000, 999999))
+
+# ============ PERMISSION CHECKING DECORATORS ============
+
+def require_roles(allowed_roles: List[str]):
+    """
+    Dependency function to require specific roles for endpoint access (Requirements 6.1-6.7)
+    
+    Usage:
+        @api_router.get("/some-endpoint")
+        async def some_endpoint(current_user: dict = Depends(require_roles(['admin', 'doctor']))):
+            ...
+    """
+    async def role_checker(current_user: dict = Depends(get_current_user)) -> dict:
+        if current_user.get('role') not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied. Required roles: {', '.join(allowed_roles)}"
+            )
+        return current_user
+    return role_checker
+
+def require_permission(permission_check_func):
+    """
+    Dependency function to require specific permission for endpoint access (Requirements 6.1-6.7)
+    
+    Usage:
+        @api_router.get("/financial-data")
+        async def get_financial_data(current_user: dict = Depends(require_permission(can_access_financial_data))):
+            ...
+    """
+    async def permission_checker(current_user: dict = Depends(get_current_user)) -> dict:
+        if not permission_check_func(current_user):
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have permission to access this resource"
+            )
+        return current_user
+    return permission_checker
+
+def require_resource_ownership(resource_type: str, resource_id_param: str = "resource_id"):
+    """
+    Dependency function to require resource ownership for endpoint access (Requirements 6.1-6.7)
+    
+    Usage:
+        @api_router.get("/appointments/{appointment_id}")
+        async def get_appointment(
+            appointment_id: str,
+            current_user: dict = Depends(require_resource_ownership("appointment", "appointment_id"))
+        ):
+            ...
+    """
+    async def ownership_checker(
+        current_user: dict = Depends(get_current_user),
+        **path_params
+    ) -> dict:
+        resource_id = path_params.get(resource_id_param)
+        if not resource_id:
+            raise HTTPException(status_code=400, detail=f"Missing {resource_id_param}")
+        
+        has_access = await check_resource_ownership(current_user, resource_type, resource_id)
+        if not has_access:
+            raise HTTPException(
+                status_code=403,
+                detail=f"You do not have access to this {resource_type}"
+            )
+        return current_user
+    return ownership_checker
+
+async def check_resource_ownership(user: dict, resource_type: str, resource_id: str) -> bool:
+    """
+    Check if user owns or has access to a specific resource (Requirements 6.1-6.7)
+    
+    Args:
+        user: Current user dict
+        resource_type: Type of resource (appointment, provider, hospital, etc.)
+        resource_id: ID of the resource
+    
+    Returns:
+        bool: True if user has access, False otherwise
+    """
+    if user.get('role') == 'admin':
+        # Admins have access to all resources
+        return True
+    
+    if resource_type == 'appointment':
+        appointment = await db.appointments.find_one({"id": resource_id})
+        if not appointment:
+            return False
+        # User owns appointment or is the provider
+        return (appointment.get('user_id') == user['id'] or 
+                appointment.get('provider_id') in [p['id'] for p in await db.providers.find({"user_id": user['id']}).to_list(10)])
+    
+    elif resource_type == 'provider':
+        provider = await db.providers.find_one({"id": resource_id})
+        if not provider:
+            return False
+        # User owns the provider profile
+        return provider.get('user_id') == user['id']
+    
+    elif resource_type == 'hospital':
+        hospital = await db.hospitals.find_one({"id": resource_id})
+        if not hospital:
+            return False
+        # User owns the hospital profile
+        return hospital.get('user_id') == user['id']
+    
+    elif resource_type == 'medical_record':
+        record = await db.medical_records.find_one({"id": resource_id})
+        if not record:
+            return False
+        # User is the patient or has shared access
+        return (record.get('patient_id') == user['id'] or 
+                user['id'] in record.get('shared_with', []))
+    
+    elif resource_type == 'review':
+        review = await db.reviews.find_one({"id": resource_id})
+        if not review:
+            return False
+        # User wrote the review
+        return review.get('user_id') == user['id']
+    
+    # Default: no access
+    return False
+
+async def validate_role_access(user: dict, required_roles: List[str]) -> bool:
+    """
+    Validate if user's role is in the list of required roles (Requirements 6.1-6.7)
+    
+    Args:
+        user: Current user dict
+        required_roles: List of allowed roles
+    
+    Returns:
+        bool: True if user has required role, False otherwise
+    """
+    return user.get('role') in required_roles
+
+async def handle_payment_success(order_id: str, transaction_details: dict = None) -> bool:
+    """
+    Handle successful payment processing
+    Requirement 11.2: Update appointment status to "confirmed" on successful payment
+    
+    Args:
+        order_id: Payment order ID
+        transaction_details: Optional dict with transaction_id, payment_method, etc.
+    
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    try:
+        # Prepare payment update with transaction details
+        payment_update = {
+            "status": "completed",
+            "paid_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        if transaction_details:
+            if 'transaction_id' in transaction_details:
+                payment_update['transaction_id'] = transaction_details['transaction_id']
+            if 'payment_method' in transaction_details:
+                payment_update['payment_method'] = transaction_details['payment_method']
+        
+        # Update payment status with transaction details
+        await db.payments.update_one(
+            {"order_id": order_id},
+            {"$set": payment_update}
+        )
+        
+        # Get payment and appointment
+        payment = await db.payments.find_one({"order_id": order_id})
+        if not payment:
+            return False
+        
+        # Requirement 11.2: Update appointment status to "confirmed" on successful payment
+        await db.appointments.update_one(
+            {"id": payment['appointment_id']},
+            {"$set": {"status": "confirmed", "payment_status": "paid"}}
+        )
+        
+        return True
+    except Exception as e:
+        print(f"Error handling payment success: {e}")
+        return False
 
 # ============ AUTH ROUTES ============
 
@@ -727,6 +1050,11 @@ async def get_hospital_providers(hospital_id: str):
 
 @api_router.post("/services", response_model=Service)
 async def create_service(service_data: ServiceCreate, current_user: dict = Depends(get_current_user)):
+    # Requirement 9.5: Validate provider exists when creating service
+    provider = await db.providers.find_one({"id": service_data.provider_id}, {"_id": 0})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
     service_obj = Service(**service_data.model_dump())
     
     doc = service_obj.model_dump()
@@ -1230,7 +1558,10 @@ async def get_payment_status(order_id: str, current_user: dict = Depends(get_cur
 
 @api_router.post("/payments/webhook")
 async def payment_webhook(request_data: dict):
-    """Handle Cashfree payment webhooks"""
+    """
+    Handle Cashfree payment webhooks
+    Requirement 11.2: Update appointment status to "confirmed" on successful payment
+    """
     
     # Verify webhook signature (implement based on Cashfree docs)
     # Update payment and appointment status
@@ -1239,85 +1570,90 @@ async def payment_webhook(request_data: dict):
     payment_status = request_data.get('order_status')
     
     if payment_status == 'PAID':
-        # Update payment status
-        await db.payments.update_one(
-            {"order_id": order_id},
-            {"$set": {
-                "status": "completed",
-                "paid_at": datetime.now(timezone.utc).isoformat()
-            }}
-        )
+        # Requirement 11.2: Handle payment success with transaction details
+        transaction_details = {
+            'transaction_id': request_data.get('cf_payment_id'),
+            'payment_method': request_data.get('payment_method')
+        }
         
-        # Get appointment ID and confirm appointment
-        payment = await db.payments.find_one({"order_id": order_id})
-        if payment:
-            await db.appointments.update_one(
-                {"id": payment['appointment_id']},
-                {"$set": {"status": "confirmed", "payment_status": "paid"}}
-            )
-            
+        success = await handle_payment_success(order_id, transaction_details)
+        
+        if success:
             # Send SMS confirmation
-            appointment = await db.appointments.find_one({"id": payment['appointment_id']})
-            user = await db.users.find_one({"id": appointment['user_id']})
-            provider = await db.providers.find_one({"id": appointment['provider_id']})
-            
-            if user and provider:
-                sms_service.send_appointment_confirmation(
-                    user['phone'],
-                    {
-                        'date': appointment['appointment_date'],
-                        'time': appointment['appointment_time'],
-                        'provider_name': provider['name'],
-                        'booking_id': appointment['id'][:8]
-                    }
-                )
+            payment = await db.payments.find_one({"order_id": order_id})
+            if payment:
+                appointment = await db.appointments.find_one({"id": payment['appointment_id']})
+                user = await db.users.find_one({"id": appointment['user_id']})
+                provider = await db.providers.find_one({"id": appointment['provider_id']})
+                
+                if user and provider:
+                    sms_service.send_appointment_confirmation(
+                        user['phone'],
+                        {
+                            'date': appointment['appointment_date'],
+                            'time': appointment['appointment_time'],
+                            'provider_name': provider['name'],
+                            'booking_id': appointment['id'][:8]
+                        }
+                    )
     
     return {"status": "success"}
 
 # ============ SMS ROUTES ============
 
 @api_router.post("/sms/send-otp")
-async def send_otp(phone: str):
-    """Send OTP to phone number"""
+async def send_otp(otp_request: OTPRequest):
+    """Send OTP to phone number (Requirement 15.1)"""
     
-    # Generate 6-digit OTP
-    otp = str(random.randint(100000, 999999))
+    # Generate random 6-digit numeric code (Requirement 15.1)
+    otp_code = generate_otp()
     
-    # Store OTP in DB with expiry
-    await db.otps.insert_one({
-        "phone": phone,
-        "otp": otp,
-        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
-        "created_at": datetime.now(timezone.utc).isoformat()
-    })
+    # Create OTP record with 10-minute expiry
+    otp_obj = OTP(
+        phone=otp_request.phone,
+        code=otp_code,
+        purpose=otp_request.purpose,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)
+    )
     
-    # Send SMS
-    result = sms_service.send_otp(phone, otp)
+    # Store OTP in database
+    await db.otps.insert_one(otp_obj.model_dump())
+    
+    # Send SMS via Fast2SMS service (Requirement 15.1)
+    result = sms_service.send_otp(otp_request.phone, otp_code)
     
     if result:
         return {"message": "OTP sent successfully", "success": True}
     else:
+        # Log error but continue processing (Requirement 15.4)
+        print(f"SMS sending failed for phone {otp_request.phone}")
         raise HTTPException(status_code=500, detail="Failed to send OTP")
 
 @api_router.post("/sms/verify-otp")
-async def verify_otp(phone: str, otp: str):
-    """Verify OTP"""
+async def verify_otp(otp_verify: OTPVerify):
+    """Verify OTP (Requirement 15.2)"""
     
+    # Find OTP record
     stored_otp = await db.otps.find_one({
-        "phone": phone,
-        "otp": otp
-    })
+        "phone": otp_verify.phone,
+        "code": otp_verify.code,
+        "purpose": otp_verify.purpose,
+        "is_verified": False
+    }, {"_id": 0})
     
     if not stored_otp:
         raise HTTPException(status_code=400, detail="Invalid OTP")
     
     # Check expiry
-    expires_at = datetime.fromisoformat(stored_otp['expires_at'])
-    if datetime.now(timezone.utc) > expires_at:
+    otp_record = OTP(**stored_otp)
+    if datetime.now(timezone.utc) > otp_record.expires_at:
         raise HTTPException(status_code=400, detail="OTP expired")
     
-    # Delete used OTP
-    await db.otps.delete_one({"phone": phone, "otp": otp})
+    # Mark OTP as verified
+    await db.otps.update_one(
+        {"phone": otp_verify.phone, "code": otp_verify.code, "purpose": otp_verify.purpose},
+        {"$set": {"is_verified": True}}
+    )
     
     return {"message": "OTP verified successfully", "success": True}
 
@@ -1565,10 +1901,18 @@ async def share_medical_record(
 
 @api_router.get("/analytics/revenue")
 async def get_revenue_analytics(
-    period: str,  # day, week, month
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
-    """Get revenue analytics for provider (last 3 months only)"""
+    """
+    Get revenue analytics for provider based on service prices for completed appointments
+    Requirement 19.4: Calculate revenue based on service prices for completed appointments
+    """
+    
+    # Requirement 6.6: Employees cannot access financial data
+    if not can_access_financial_data(current_user):
+        raise HTTPException(status_code=403, detail="Employees cannot access financial data")
     
     if current_user['role'] not in ['doctor', 'dentist', 'lab', 'ultrasound', 'hospital']:
         raise HTTPException(status_code=403, detail="Only providers can access revenue")
@@ -1578,44 +1922,88 @@ async def get_revenue_analytics(
     if not provider:
         raise HTTPException(status_code=404, detail="Provider profile not found")
     
-    # Calculate date range (last 3 months)
+    # Parse and validate date range
     from datetime import timedelta
-    end_date = datetime.now(timezone.utc)
-    start_date = end_date - timedelta(days=90)
+    try:
+        if start_date and end_date:
+            start_dt = datetime.fromisoformat(start_date.replace('Z', '+00:00'))
+            end_dt = datetime.fromisoformat(end_date.replace('Z', '+00:00'))
+        else:
+            # Default to last 3 months if no date range provided
+            end_dt = datetime.now(timezone.utc)
+            start_dt = end_dt - timedelta(days=90)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use ISO format (YYYY-MM-DD)")
     
-    # Get payments
-    payments = await db.payments.find({
-        "status": "completed",
-        "created_at": {"$gte": start_date.isoformat(), "$lte": end_date.isoformat()}
-    }).to_list(1000)
+    if start_dt > end_dt:
+        raise HTTPException(status_code=400, detail="Start date must be before end date")
     
-    # Get appointments for this provider
-    provider_appointments = await db.appointments.find({
+    # Get completed appointments for this provider within date range
+    # Requirement 19.4: Calculate revenue based on service prices for completed appointments
+    completed_appointments = await db.appointments.find({
         "provider_id": provider['id'],
-        "payment_status": "paid"
+        "status": "completed"
     }).to_list(1000)
     
-    appointment_ids = [a['id'] for a in provider_appointments]
+    # Filter by date range in Python for more reliable date comparison
+    if start_date or end_date:
+        filtered_appointments = []
+        for appointment in completed_appointments:
+            try:
+                appt_date = datetime.fromisoformat(appointment['created_at'].replace('Z', '+00:00'))
+                if start_dt <= appt_date <= end_dt:
+                    filtered_appointments.append(appointment)
+            except (ValueError, KeyError):
+                # Skip appointments with invalid dates
+                continue
+        completed_appointments = filtered_appointments
     
-    # Filter payments for this provider
-    provider_payments = [p for p in payments if p.get('appointment_id') in appointment_ids]
+    # Calculate revenue by summing service prices for completed appointments
+    total_revenue = 0.0
+    appointment_count_by_status = {"completed": len(completed_appointments)}
     
-    # Calculate revenue
-    total_revenue = sum(p['amount'] for p in provider_payments)
-    platform_commission = float(os.environ.get('PLATFORM_COMMISSION_DOCTOR', 10))
-    net_profit = total_revenue * (1 - platform_commission / 100)
+    # Get service prices for completed appointments
+    for appointment in completed_appointments:
+        if appointment.get('service_id'):
+            service = await db.services.find_one({"id": appointment['service_id']})
+            if service and 'price' in service:
+                total_revenue += float(service['price'])
     
-    # Group by period
+    # Get appointment counts grouped by status (Requirement 19.2)
+    all_appointments = await db.appointments.find({
+        "provider_id": provider['id']
+    }).to_list(1000)
+    
+    # Filter by date range in Python for more reliable date comparison
+    if start_date or end_date:
+        filtered_all_appointments = []
+        for appointment in all_appointments:
+            try:
+                appt_date = datetime.fromisoformat(appointment['created_at'].replace('Z', '+00:00'))
+                if start_dt <= appt_date <= end_dt:
+                    filtered_all_appointments.append(appointment)
+            except (ValueError, KeyError):
+                # Skip appointments with invalid dates
+                continue
+        all_appointments = filtered_all_appointments
+    
+    # Group appointments by status
+    status_counts = {}
+    for appointment in all_appointments:
+        status = appointment.get('status', 'unknown')
+        status_counts[status] = status_counts.get(status, 0) + 1
+    
+    # Requirement 19.5: Provide analytics data in format suitable for dashboard visualization
     analytics = {
         "total_revenue": total_revenue,
-        "platform_commission": platform_commission,
-        "net_profit": net_profit,
-        "total_transactions": len(provider_payments),
-        "period": period,
+        "appointment_counts": status_counts,
+        "total_appointments": len(all_appointments),
+        "completed_appointments": len(completed_appointments),
         "date_range": {
-            "start": start_date.isoformat(),
-            "end": end_date.isoformat()
-        }
+            "start": start_dt.isoformat(),
+            "end": end_dt.isoformat()
+        },
+        "provider_id": provider['id']
     }
     
     return analytics
@@ -1627,16 +2015,33 @@ async def request_refund(
     refund_data: RefundRequest,
     current_user: dict = Depends(get_current_user)
 ):
-    """Request refund (mandatory reason)"""
+    """
+    Request refund (mandatory reason)
+    Requirement 12.1: Create refund with initial status "pending" and store all required details
+    """
     
+    # Validate reason is provided and meaningful
     if not refund_data.reason or len(refund_data.reason.strip()) < 10:
         raise HTTPException(status_code=400, detail="Refund reason must be at least 10 characters")
     
+    # Validate payment exists
+    payment = await db.payments.find_one({"id": refund_data.payment_id})
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    
+    # Validate appointment exists
+    appointment = await db.appointments.find_one({"id": refund_data.appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Requirement 12.1: Create refund with initial status "pending"
+    # The Refund model automatically sets status to "pending" by default
     refund = Refund(requested_by=current_user['id'], **refund_data.model_dump())
     
     doc = refund.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     
+    # Requirement 12.1: Store all required refund details (payment_id, appointment_id, amount, reason)
     await db.refunds.insert_one(doc)
     
     # Log audit
@@ -1698,9 +2103,22 @@ async def add_payout_account(
 ):
     """Add payout account (UPI/Bank)"""
     
+    # Requirement 6.6: Employees cannot access financial data
+    if not can_access_financial_data(current_user):
+        raise HTTPException(status_code=403, detail="Employees cannot access financial data")
+    
     provider = await db.providers.find_one({"user_id": current_user['id']})
     if not provider:
         raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    # Requirement 20.4: When a provider sets an account as primary, 
+    # update is_primary to true for that account and false for all other accounts
+    if account_data.is_primary:
+        # Set all existing accounts for this provider to non-primary
+        await db.payout_accounts.update_many(
+            {"provider_id": provider['id']},
+            {"$set": {"is_primary": False}}
+        )
     
     account = PayoutAccount(provider_id=provider['id'], **account_data.model_dump())
     
@@ -1719,6 +2137,10 @@ async def add_payout_account(
 async def get_payout_accounts(current_user: dict = Depends(get_current_user)):
     """Get all payout accounts"""
     
+    # Requirement 6.6: Employees cannot access financial data
+    if not can_access_financial_data(current_user):
+        raise HTTPException(status_code=403, detail="Employees cannot access financial data")
+    
     provider = await db.providers.find_one({"user_id": current_user['id']})
     if not provider:
         raise HTTPException(status_code=404, detail="Provider profile not found")
@@ -1726,6 +2148,49 @@ async def get_payout_accounts(current_user: dict = Depends(get_current_user)):
     accounts = await db.payout_accounts.find({"provider_id": provider['id']}, {"_id": 0}).to_list(1000)
     
     return accounts
+
+@api_router.patch("/payout-accounts/{account_id}/set-primary")
+async def set_primary_payout_account(
+    account_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Set a payout account as primary"""
+    
+    # Requirement 6.6: Employees cannot access financial data
+    if not can_access_financial_data(current_user):
+        raise HTTPException(status_code=403, detail="Employees cannot access financial data")
+    
+    provider = await db.providers.find_one({"user_id": current_user['id']})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    # Check if the account exists and belongs to this provider
+    account = await db.payout_accounts.find_one({
+        "id": account_id,
+        "provider_id": provider['id']
+    })
+    if not account:
+        raise HTTPException(status_code=404, detail="Payout account not found")
+    
+    # Requirement 20.4: When a provider sets an account as primary,
+    # update is_primary to true for that account and false for all other accounts
+    # First, set all accounts for this provider to non-primary
+    await db.payout_accounts.update_many(
+        {"provider_id": provider['id']},
+        {"$set": {"is_primary": False}}
+    )
+    
+    # Then set the specified account as primary
+    await db.payout_accounts.update_one(
+        {"id": account_id},
+        {"$set": {"is_primary": True}}
+    )
+    
+    # Log audit
+    await log_audit(current_user['id'], "SET_PRIMARY_PAYOUT_ACCOUNT", "payout_account", account_id,
+                   {"provider_id": provider['id']})
+    
+    return {"message": "Payout account set as primary successfully"}
 
 # ============ OFFERS/COUPONS ROUTES ============
 
@@ -1996,34 +2461,97 @@ async def reject_provider(
 
 # ============ CHAT/MESSAGING ROUTES ============
 
+async def validate_message_appointment_association(appointment_id: str) -> dict:
+    """
+    Validate that appointment exists for message creation (Requirement 17.4)
+    Ensures each message has exactly one appointment_id and that appointment exists
+    
+    Args:
+        appointment_id: The appointment ID to validate
+        
+    Returns:
+        dict: The appointment document if valid
+        
+    Raises:
+        HTTPException: If appointment_id is invalid or appointment doesn't exist
+    """
+    # Validate appointment_id format (must be non-empty string)
+    if not appointment_id or not isinstance(appointment_id, str) or not appointment_id.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid appointment_id - must be a non-empty string"
+        )
+    
+    # Validate appointment_id is a valid UUID format
+    try:
+        uuid.UUID(appointment_id)
+    except (ValueError, TypeError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid appointment_id format - must be a valid UUID"
+        )
+    
+    # Check if appointment exists in database
+    appointment = await db.appointments.find_one({"id": appointment_id})
+    if not appointment:
+        raise HTTPException(
+            status_code=404, 
+            detail="Appointment not found - cannot create message without valid appointment"
+        )
+    
+    return appointment
+
+async def validate_message_sender_authorization(appointment: dict, current_user: dict) -> str:
+    """
+    Validate that the current user is authorized to send messages for this appointment
+    
+    Args:
+        appointment: The appointment document
+        current_user: The current user making the request
+        
+    Returns:
+        str: The sender role ("patient" or "provider")
+        
+    Raises:
+        HTTPException: If user is not authorized to send messages for this appointment
+    """
+    # Check if user is the patient
+    is_patient = appointment['user_id'] == current_user['id']
+    is_provider = False
+    
+    if not is_patient:
+        # Check if user is the provider for this appointment
+        provider = await db.providers.find_one({
+            "id": appointment['provider_id'], 
+            "user_id": current_user['id']
+        })
+        is_provider = provider is not None
+    
+    if not is_patient and not is_provider:
+        raise HTTPException(
+            status_code=403, 
+            detail="Not authorized to send messages in this appointment - must be patient or provider"
+        )
+    
+    return "patient" if is_patient else "provider"
+
 @api_router.post("/appointments/{appointment_id}/messages")
 async def send_message(
     appointment_id: str,
     message_data: MessageCreate,
     current_user: dict = Depends(get_current_user)
 ):
-    """Send message in appointment chat"""
-    # Verify appointment exists and user is part of it
-    appointment = await db.appointments.find_one({"id": appointment_id})
-    if not appointment:
-        raise HTTPException(status_code=404, detail="Appointment not found")
+    """
+    Send message in appointment chat
+    Requirement 17.4: Ensure each message has exactly one appointment_id and validate appointment exists
+    """
+    # Validate appointment exists (Requirement 17.4)
+    appointment = await validate_message_appointment_association(appointment_id)
     
-    # Check if user is patient or provider
-    is_patient = appointment['user_id'] == current_user['id']
-    is_provider = False
+    # Validate user authorization and get sender role
+    sender_role = await validate_message_sender_authorization(appointment, current_user)
     
-    if not is_patient:
-        # Check if user is the provider
-        provider = await db.providers.find_one({"id": appointment['provider_id'], "user_id": current_user['id']})
-        is_provider = provider is not None
-    
-    if not is_patient and not is_provider:
-        raise HTTPException(status_code=403, detail="Not authorized to send messages in this chat")
-    
-    # Determine sender role
-    sender_role = "patient" if is_patient else "provider"
-    
-    # Create message
+    # Create message with validated appointment_id (Requirement 17.4)
     message = ChatMessage(
         appointment_id=appointment_id,
         sender_id=current_user['id'],
@@ -2036,7 +2564,10 @@ async def send_message(
     
     await db.chat_messages.insert_one(doc)
     
-    await log_audit(current_user['id'], "SEND_MESSAGE", "appointment", appointment_id, {})
+    await log_audit(current_user['id'], "SEND_MESSAGE", "appointment", appointment_id, {
+        "message_length": len(message_data.message),
+        "sender_role": sender_role
+    })
     
     return message
 
@@ -2045,22 +2576,15 @@ async def get_messages(
     appointment_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """Get all messages for an appointment"""
-    # Verify appointment exists and user is part of it
-    appointment = await db.appointments.find_one({"id": appointment_id})
-    if not appointment:
-        raise HTTPException(status_code=404, detail="Appointment not found")
+    """
+    Get all messages for an appointment
+    Requirement 17.4: Validate appointment exists before retrieving messages
+    """
+    # Validate appointment exists (Requirement 17.4)
+    appointment = await validate_message_appointment_association(appointment_id)
     
-    # Check if user is patient or provider
-    is_patient = appointment['user_id'] == current_user['id']
-    is_provider = False
-    
-    if not is_patient:
-        provider = await db.providers.find_one({"id": appointment['provider_id'], "user_id": current_user['id']})
-        is_provider = provider is not None
-    
-    if not is_patient and not is_provider:
-        raise HTTPException(status_code=403, detail="Not authorized to view this chat")
+    # Validate user authorization (will raise exception if not authorized)
+    await validate_message_sender_authorization(appointment, current_user)
     
     messages = await db.chat_messages.find(
         {"appointment_id": appointment_id},
@@ -2296,6 +2820,770 @@ async def reject_article(
                    {"reason": reason})
     
     return {"message": "Article rejected", "article_id": article_id, "reason": reason}
+
+# ============ PROVIDER SETTINGS ROUTES (with permission middleware) ============
+
+@api_router.patch("/providers/{provider_id}/settings")
+async def update_provider_settings(
+    provider_id: str,
+    settings: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Update provider settings - Restricted for employees (Requirement 6.6)
+    Demonstrates permission checking middleware
+    """
+    
+    # Check if user can access settings
+    if not can_access_settings(current_user):
+        raise HTTPException(status_code=403, detail="Employees cannot access high-level settings")
+    
+    # Check resource ownership
+    has_access = await check_resource_ownership(current_user, 'provider', provider_id)
+    if not has_access:
+        raise HTTPException(status_code=403, detail="You do not have access to this provider")
+    
+    # Update settings
+    allowed_settings = ['notification_preferences', 'availability_preferences', 'booking_preferences']
+    update_data = {k: v for k, v in settings.items() if k in allowed_settings}
+    
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No valid settings provided")
+    
+    result = await db.providers.update_one(
+        {"id": provider_id},
+        {"$set": {"settings": update_data}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
+    # Log audit
+    await log_audit(current_user['id'], "UPDATE_PROVIDER_SETTINGS", "provider", provider_id, 
+                   {"settings_updated": list(update_data.keys())})
+    
+    return {
+        "message": "Settings updated successfully",
+        "provider_id": provider_id,
+        "updated_settings": list(update_data.keys())
+    }
+
+@api_router.get("/providers/{provider_id}/financial-summary")
+async def get_provider_financial_summary(
+    provider_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get provider financial summary - Restricted for employees (Requirement 6.6)
+    Demonstrates financial data access restriction
+    """
+    
+    # Check if user can access financial data
+    if not can_access_financial_data(current_user):
+        raise HTTPException(status_code=403, detail="Employees cannot access financial data")
+    
+    # Check resource ownership
+    has_access = await check_resource_ownership(current_user, 'provider', provider_id)
+    if not has_access:
+        raise HTTPException(status_code=403, detail="You do not have access to this provider")
+    
+    # Get provider
+    provider = await db.providers.find_one({"id": provider_id})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    
+    # Get completed appointments
+    completed_appointments = await db.appointments.count_documents({
+        "provider_id": provider_id,
+        "status": "completed"
+    })
+    
+    # Get revenue from payments
+    revenue_pipeline = [
+        {
+            "$match": {
+                "appointment_id": {"$in": [appt['id'] for appt in await db.appointments.find({
+                    "provider_id": provider_id,
+                    "status": "completed"
+                }, {"_id": 0, "id": 1}).to_list(1000)]},
+                "status": "completed"
+            }
+        },
+        {
+            "$group": {
+                "_id": None,
+                "total_revenue": {"$sum": "$amount"}
+            }
+        }
+    ]
+    
+    revenue_result = await db.payments.aggregate(revenue_pipeline).to_list(1)
+    total_revenue = revenue_result[0]['total_revenue'] if revenue_result else 0
+    
+    # Get payout accounts count
+    payout_accounts = await db.payout_accounts.count_documents({"provider_id": provider_id})
+    
+    return {
+        "provider_id": provider_id,
+        "completed_appointments": completed_appointments,
+        "total_revenue": total_revenue,
+        "payout_accounts_count": payout_accounts
+    }
+
+# ============ EMPLOYEE BASIC OPERATIONS ============
+
+@api_router.post("/appointments/{appointment_id}/check-in")
+async def check_in_patient(
+    appointment_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Check in patient for appointment - Basic operation allowed for employees (Requirement 6.6)"""
+    
+    # Employees can perform basic operations like check-in
+    if not can_perform_basic_operations(current_user):
+        raise HTTPException(status_code=403, detail="Not authorized to perform this operation")
+    
+    # Get appointment
+    appointment = await db.appointments.find_one({"id": appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Update appointment with check-in status
+    await db.appointments.update_one(
+        {"id": appointment_id},
+        {"$set": {
+            "checked_in": True,
+            "checked_in_at": datetime.now(timezone.utc).isoformat(),
+            "checked_in_by": current_user['id']
+        }}
+    )
+    
+    # Log audit
+    await log_audit(current_user['id'], "CHECK_IN_PATIENT", "appointment", appointment_id, {})
+    
+    return {
+        "message": "Patient checked in successfully",
+        "appointment_id": appointment_id,
+        "checked_in_at": datetime.now(timezone.utc).isoformat()
+    }
+
+# ============ ROLE-SPECIFIC DASHBOARD ROUTES ============
+
+@api_router.get("/dashboard/patient")
+async def get_patient_dashboard(current_user: dict = Depends(get_current_user)):
+    """Get patient-specific dashboard data (Requirement 6.1)"""
+    if current_user['role'] != 'end_user':
+        raise HTTPException(status_code=403, detail="Patient access required")
+    
+    # Get upcoming appointments
+    upcoming_appointments = await db.appointments.find({
+        "user_id": current_user['id'],
+        "status": {"$in": ["pending", "confirmed"]}
+    }, {"_id": 0}).sort("appointment_date", 1).limit(5).to_list(5)
+    
+    # Convert timestamps
+    for appt in upcoming_appointments:
+        if isinstance(appt.get('created_at'), str):
+            appt['created_at'] = datetime.fromisoformat(appt['created_at'])
+    
+    # Get recent appointments
+    recent_appointments = await db.appointments.find({
+        "user_id": current_user['id'],
+        "status": {"$in": ["completed", "cancelled"]}
+    }, {"_id": 0}).sort("created_at", -1).limit(5).to_list(5)
+    
+    for appt in recent_appointments:
+        if isinstance(appt.get('created_at'), str):
+            appt['created_at'] = datetime.fromisoformat(appt['created_at'])
+    
+    # Get medical records count
+    medical_records_count = await db.medical_records.count_documents({
+        "$or": [
+            {"patient_id": current_user['id']},
+            {"shared_with": current_user['id']}
+        ]
+    })
+    
+    # Get unread notifications count
+    unread_notifications = await db.notifications.count_documents({
+        "user_id": current_user['id'],
+        "is_read": False
+    })
+    
+    # Get favorite providers (if we track this)
+    # For now, get providers from past appointments
+    provider_ids = list(set([appt['provider_id'] for appt in recent_appointments if appt.get('provider_id')]))
+    providers = []
+    if provider_ids:
+        providers = await db.providers.find({
+            "id": {"$in": provider_ids[:5]}
+        }, {"_id": 0, "id": 1, "name": 1, "service_type": 1, "rating": 1}).to_list(5)
+    
+    return {
+        "user": {
+            "id": current_user['id'],
+            "name": current_user['name'],
+            "email": current_user['email'],
+            "phone": current_user['phone']
+        },
+        "upcoming_appointments": upcoming_appointments,
+        "recent_appointments": recent_appointments,
+        "medical_records_count": medical_records_count,
+        "unread_notifications": unread_notifications,
+        "recent_providers": providers
+    }
+
+@api_router.get("/dashboard/provider")
+async def get_provider_dashboard(current_user: dict = Depends(get_current_user)):
+    """Get provider-specific dashboard data (Requirement 6.2)"""
+    # Check if user is a provider
+    provider_roles = ['doctor', 'dentist', 'lab', 'ultrasound', 'other_service']
+    if current_user['role'] not in provider_roles:
+        raise HTTPException(status_code=403, detail="Provider access required")
+    
+    # Get provider profile
+    provider = await db.providers.find_one({"user_id": current_user['id']}, {"_id": 0})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider profile not found")
+    
+    if isinstance(provider.get('created_at'), str):
+        provider['created_at'] = datetime.fromisoformat(provider['created_at'])
+    
+    # Get today's appointments
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    todays_appointments = await db.appointments.find({
+        "provider_id": provider['id'],
+        "appointment_date": today,
+        "status": {"$in": ["pending", "confirmed"]}
+    }, {"_id": 0}).sort("appointment_time", 1).to_list(100)
+    
+    for appt in todays_appointments:
+        if isinstance(appt.get('created_at'), str):
+            appt['created_at'] = datetime.fromisoformat(appt['created_at'])
+    
+    # Get upcoming appointments (next 7 days)
+    upcoming_appointments = await db.appointments.find({
+        "provider_id": provider['id'],
+        "status": {"$in": ["pending", "confirmed"]}
+    }, {"_id": 0}).sort("appointment_date", 1).limit(10).to_list(10)
+    
+    for appt in upcoming_appointments:
+        if isinstance(appt.get('created_at'), str):
+            appt['created_at'] = datetime.fromisoformat(appt['created_at'])
+    
+    # Get appointment statistics
+    total_appointments = await db.appointments.count_documents({"provider_id": provider['id']})
+    pending_appointments = await db.appointments.count_documents({
+        "provider_id": provider['id'],
+        "status": "pending"
+    })
+    completed_appointments = await db.appointments.count_documents({
+        "provider_id": provider['id'],
+        "status": "completed"
+    })
+    
+    # Get recent reviews
+    recent_reviews = await db.reviews.find({
+        "provider_id": provider['id']
+    }, {"_id": 0}).sort("created_at", -1).limit(5).to_list(5)
+    
+    for review in recent_reviews:
+        if isinstance(review.get('created_at'), str):
+            review['created_at'] = datetime.fromisoformat(review['created_at'])
+    
+    # Get revenue (if payment data exists)
+    # Calculate from completed appointments with payment info
+    revenue_pipeline = [
+        {
+            "$match": {
+                "appointment_id": {"$in": [appt['id'] for appt in await db.appointments.find({
+                    "provider_id": provider['id'],
+                    "status": "completed"
+                }, {"_id": 0, "id": 1}).to_list(1000)]},
+                "status": "completed"
+            }
+        },
+        {
+            "$group": {
+                "_id": None,
+                "total_revenue": {"$sum": "$amount"}
+            }
+        }
+    ]
+    
+    revenue_result = await db.payments.aggregate(revenue_pipeline).to_list(1)
+    total_revenue = revenue_result[0]['total_revenue'] if revenue_result else 0
+    
+    return {
+        "provider": provider,
+        "todays_appointments": todays_appointments,
+        "upcoming_appointments": upcoming_appointments,
+        "statistics": {
+            "total_appointments": total_appointments,
+            "pending_appointments": pending_appointments,
+            "completed_appointments": completed_appointments,
+            "total_revenue": total_revenue,
+            "rating": provider.get('rating', 0.0)
+        },
+        "recent_reviews": recent_reviews
+    }
+
+@api_router.get("/dashboard/hospital")
+async def get_hospital_dashboard(current_user: dict = Depends(get_current_user)):
+    """Get hospital-specific dashboard data (Requirement 6.4)"""
+    if current_user['role'] != 'hospital':
+        raise HTTPException(status_code=403, detail="Hospital access required")
+    
+    # Get hospital profile
+    hospital = await db.hospitals.find_one({"user_id": current_user['id']}, {"_id": 0})
+    if not hospital:
+        raise HTTPException(status_code=404, detail="Hospital profile not found")
+    
+    if isinstance(hospital.get('created_at'), str):
+        hospital['created_at'] = datetime.fromisoformat(hospital['created_at'])
+    
+    # Get all internal providers (Case 1: Hospital-integrated services)
+    internal_providers = await db.providers.find({
+        "parent_hospital_id": hospital['id']
+    }, {"_id": 0}).to_list(1000)
+    
+    for provider in internal_providers:
+        if isinstance(provider.get('created_at'), str):
+            provider['created_at'] = datetime.fromisoformat(provider['created_at'])
+    
+    # Get provider IDs for appointment queries
+    provider_ids = [p['id'] for p in internal_providers]
+    
+    # Get all appointments for hospital's internal services (Requirement 2.5)
+    total_appointments = await db.appointments.count_documents({
+        "hospital_id": hospital['id']
+    })
+    
+    # Get today's appointments across all internal services
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    todays_appointments = await db.appointments.find({
+        "hospital_id": hospital['id'],
+        "appointment_date": today,
+        "status": {"$in": ["pending", "confirmed"]}
+    }, {"_id": 0}).sort("appointment_time", 1).to_list(100)
+    
+    for appt in todays_appointments:
+        if isinstance(appt.get('created_at'), str):
+            appt['created_at'] = datetime.fromisoformat(appt['created_at'])
+    
+    # Get pending staff approvals
+    pending_providers = await db.providers.find({
+        "parent_hospital_id": hospital['id'],
+        "status": "pending"
+    }, {"_id": 0}).to_list(100)
+    
+    for provider in pending_providers:
+        if isinstance(provider.get('created_at'), str):
+            provider['created_at'] = datetime.fromisoformat(provider['created_at'])
+    
+    # Get appointment statistics by status
+    appointment_stats = {}
+    for status in ["pending", "confirmed", "completed", "cancelled"]:
+        count = await db.appointments.count_documents({
+            "hospital_id": hospital['id'],
+            "status": status
+        })
+        appointment_stats[status] = count
+    
+    # Get revenue across all services
+    revenue_pipeline = [
+        {
+            "$match": {
+                "appointment_id": {"$in": [appt['id'] for appt in await db.appointments.find({
+                    "hospital_id": hospital['id'],
+                    "status": "completed"
+                }, {"_id": 0, "id": 1}).to_list(1000)]},
+                "status": "completed"
+            }
+        },
+        {
+            "$group": {
+                "_id": None,
+                "total_revenue": {"$sum": "$amount"}
+            }
+        }
+    ]
+    
+    revenue_result = await db.payments.aggregate(revenue_pipeline).to_list(1)
+    total_revenue = revenue_result[0]['total_revenue'] if revenue_result else 0
+    
+    return {
+        "hospital": hospital,
+        "internal_providers": internal_providers,
+        "internal_providers_count": len(internal_providers),
+        "pending_staff_approvals": pending_providers,
+        "todays_appointments": todays_appointments,
+        "statistics": {
+            "total_appointments": total_appointments,
+            "appointment_by_status": appointment_stats,
+            "total_revenue": total_revenue
+        }
+    }
+
+@api_router.get("/dashboard/admin")
+async def get_admin_dashboard(current_user: dict = Depends(get_current_user)):
+    """Get admin-specific dashboard data (Requirement 6.5)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    # Get platform-wide statistics
+    total_users = await db.users.count_documents({})
+    total_providers = await db.providers.count_documents({})
+    total_hospitals = await db.hospitals.count_documents({})
+    total_appointments = await db.appointments.count_documents({})
+    
+    # Get pending approvals
+    pending_providers = await db.providers.count_documents({"status": "pending"})
+    pending_kyc_documents = await db.documents.count_documents({"status": "pending"})
+    pending_articles = await db.articles.count_documents({"status": "pending"})
+    
+    # Get recent registrations (last 7 days)
+    seven_days_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    recent_users = await db.users.count_documents({
+        "created_at": {"$gte": seven_days_ago}
+    })
+    recent_providers = await db.providers.count_documents({
+        "created_at": {"$gte": seven_days_ago}
+    })
+    
+    # Get pending provider list
+    pending_provider_list = await db.providers.find({
+        "status": "pending"
+    }, {"_id": 0}).sort("created_at", -1).limit(10).to_list(10)
+    
+    for provider in pending_provider_list:
+        if isinstance(provider.get('created_at'), str):
+            provider['created_at'] = datetime.fromisoformat(provider['created_at'])
+    
+    # Get pending KYC documents
+    pending_kyc_list = await db.documents.find({
+        "status": "pending"
+    }, {"_id": 0}).sort("created_at", -1).limit(10).to_list(10)
+    
+    for doc in pending_kyc_list:
+        if isinstance(doc.get('created_at'), str):
+            doc['created_at'] = datetime.fromisoformat(doc['created_at'])
+    
+    # Get recent audit logs
+    recent_audit_logs = await db.audit_logs.find(
+        {},
+        {"_id": 0}
+    ).sort("timestamp", -1).limit(20).to_list(20)
+    
+    # Get user distribution by role
+    user_roles_pipeline = [
+        {
+            "$group": {
+                "_id": "$role",
+                "count": {"$sum": 1}
+            }
+        }
+    ]
+    user_roles = await db.users.aggregate(user_roles_pipeline).to_list(100)
+    user_distribution = {role['_id']: role['count'] for role in user_roles}
+    
+    # Get appointment statistics
+    appointment_stats = {}
+    for status in ["pending", "confirmed", "completed", "cancelled"]:
+        count = await db.appointments.count_documents({"status": status})
+        appointment_stats[status] = count
+    
+    return {
+        "platform_statistics": {
+            "total_users": total_users,
+            "total_providers": total_providers,
+            "total_hospitals": total_hospitals,
+            "total_appointments": total_appointments,
+            "user_distribution": user_distribution,
+            "appointment_by_status": appointment_stats
+        },
+        "pending_approvals": {
+            "providers": pending_providers,
+            "kyc_documents": pending_kyc_documents,
+            "articles": pending_articles
+        },
+        "recent_activity": {
+            "new_users_7days": recent_users,
+            "new_providers_7days": recent_providers
+        },
+        "pending_provider_list": pending_provider_list,
+        "pending_kyc_list": pending_kyc_list,
+        "recent_audit_logs": recent_audit_logs
+    }
+
+# ============ COMING SOON SERVICES ROUTES ============
+
+@api_router.post("/coming-soon-services", response_model=ComingSoonService)
+async def create_coming_soon_service(
+    service_data: ComingSoonServiceCreate, 
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """
+    Create a new coming soon service (admin only)
+    Requirements: 35.1, 35.4
+    """
+    service_obj = ComingSoonService(**service_data.model_dump())
+    await db.coming_soon_services.insert_one(service_obj.model_dump())
+    return service_obj
+
+@api_router.get("/coming-soon-services", response_model=List[ComingSoonService])
+async def get_coming_soon_services():
+    """
+    Get all coming soon services (public endpoint)
+    Requirements: 35.1
+    """
+    services = await db.coming_soon_services.find(
+        {"is_active": False},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Convert datetime strings if needed
+    for service in services:
+        if isinstance(service.get('created_at'), str):
+            service['created_at'] = datetime.fromisoformat(service['created_at'])
+        if isinstance(service.get('updated_at'), str):
+            service['updated_at'] = datetime.fromisoformat(service['updated_at'])
+    
+    return [ComingSoonService(**service) for service in services]
+
+@api_router.get("/coming-soon-services/{service_id}", response_model=ComingSoonService)
+async def get_coming_soon_service(service_id: str):
+    """
+    Get a specific coming soon service by ID (public endpoint)
+    """
+    service = await db.coming_soon_services.find_one({"id": service_id}, {"_id": 0})
+    if not service:
+        raise HTTPException(status_code=404, detail="Coming soon service not found")
+    
+    # Convert datetime strings if needed
+    if isinstance(service.get('created_at'), str):
+        service['created_at'] = datetime.fromisoformat(service['created_at'])
+    if isinstance(service.get('updated_at'), str):
+        service['updated_at'] = datetime.fromisoformat(service['updated_at'])
+    
+    return ComingSoonService(**service)
+
+@api_router.patch("/coming-soon-services/{service_id}", response_model=ComingSoonService)
+async def update_coming_soon_service(
+    service_id: str,
+    service_data: ComingSoonServiceUpdate,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """
+    Update a coming soon service (admin only)
+    Requirements: 35.4
+    """
+    # Check if service exists
+    existing_service = await db.coming_soon_services.find_one({"id": service_id}, {"_id": 0})
+    if not existing_service:
+        raise HTTPException(status_code=404, detail="Coming soon service not found")
+    
+    # Prepare update data (only include non-None fields)
+    update_data = {k: v for k, v in service_data.model_dump().items() if v is not None}
+    update_data['updated_at'] = datetime.now(timezone.utc)
+    
+    # Update the service
+    await db.coming_soon_services.update_one(
+        {"id": service_id},
+        {"$set": update_data}
+    )
+    
+    # Fetch and return updated service
+    updated_service = await db.coming_soon_services.find_one({"id": service_id}, {"_id": 0})
+    
+    # Convert datetime strings if needed
+    if isinstance(updated_service.get('created_at'), str):
+        updated_service['created_at'] = datetime.fromisoformat(updated_service['created_at'])
+    if isinstance(updated_service.get('updated_at'), str):
+        updated_service['updated_at'] = datetime.fromisoformat(updated_service['updated_at'])
+    
+    return ComingSoonService(**updated_service)
+
+@api_router.delete("/coming-soon-services/{service_id}")
+async def delete_coming_soon_service(
+    service_id: str,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """
+    Delete a coming soon service (admin only)
+    Requirements: 35.4
+    """
+    result = await db.coming_soon_services.delete_one({"id": service_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Coming soon service not found")
+    
+    # Also delete any associated service interests
+    await db.service_interests.delete_many({"service_id": service_id})
+    
+    return {"message": "Coming soon service deleted successfully"}
+
+@api_router.post("/coming-soon-services/{service_id}/activate")
+async def activate_coming_soon_service(
+    service_id: str,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """
+    Activate a coming soon service - moves it from coming soon to active status
+    Requirements: 35.2, 35.3
+    """
+    # Check if service exists
+    service = await db.coming_soon_services.find_one({"id": service_id}, {"_id": 0})
+    if not service:
+        raise HTTPException(status_code=404, detail="Coming soon service not found")
+    
+    if service.get('is_active'):
+        raise HTTPException(status_code=400, detail="Service is already active")
+    
+    # Update service to active status
+    await db.coming_soon_services.update_one(
+        {"id": service_id},
+        {"$set": {
+            "is_active": True,
+            "updated_at": datetime.now(timezone.utc)
+        }}
+    )
+    
+    # Get all users who expressed interest in this service (Requirement 35.3)
+    interested_users = await db.service_interests.find(
+        {"service_id": service_id, "notified": False},
+        {"_id": 0}
+    ).to_list(10000)
+    
+    # Send notifications to all interested users
+    for interest in interested_users:
+        # Create notification
+        notification = Notification(
+            user_id=interest['user_id'],
+            title=f"🎉 {service['name']} is now live!",
+            message=f"Great news! {service['name']} is now available. Start using it today!",
+            type="success",
+            link=f"/services/{service_id}"
+        )
+        await db.notifications.insert_one(notification.model_dump())
+        
+        # Mark user as notified
+        await db.service_interests.update_one(
+            {"id": interest['id']},
+            {"$set": {"notified": True}}
+        )
+    
+    return {
+        "message": "Service activated successfully",
+        "service_id": service_id,
+        "notifications_sent": len(interested_users)
+    }
+
+# ============ SERVICE INTEREST ROUTES ============
+
+@api_router.post("/coming-soon-services/{service_id}/notify-me")
+async def express_interest_in_service(
+    service_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Allow users to express interest in a coming soon service
+    Requirements: 21.3, 35.5
+    """
+    # Check if service exists
+    service = await db.coming_soon_services.find_one({"id": service_id}, {"_id": 0})
+    if not service:
+        raise HTTPException(status_code=404, detail="Coming soon service not found")
+    
+    # Check if service is already active
+    if service.get('is_active'):
+        raise HTTPException(status_code=400, detail="Service is already active")
+    
+    # Check if user already expressed interest
+    existing_interest = await db.service_interests.find_one({
+        "user_id": current_user['id'],
+        "service_id": service_id
+    })
+    
+    if existing_interest:
+        return {
+            "message": "You are already subscribed for notifications",
+            "interest_id": existing_interest['id']
+        }
+    
+    # Create service interest record
+    interest = ServiceInterest(
+        user_id=current_user['id'],
+        service_id=service_id
+    )
+    await db.service_interests.insert_one(interest.model_dump())
+    
+    return {
+        "message": "Successfully subscribed for launch notifications",
+        "interest_id": interest.id,
+        "service_name": service['name']
+    }
+
+@api_router.get("/service-interests/user")
+async def get_user_service_interests(current_user: dict = Depends(get_current_user)):
+    """
+    Get all services the current user has expressed interest in
+    """
+    interests = await db.service_interests.find(
+        {"user_id": current_user['id']},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Enrich with service details
+    enriched_interests = []
+    for interest in interests:
+        service = await db.coming_soon_services.find_one(
+            {"id": interest['service_id']},
+            {"_id": 0}
+        )
+        if service:
+            enriched_interests.append({
+                **interest,
+                "service": service
+            })
+    
+    return enriched_interests
+
+@api_router.delete("/service-interests/{interest_id}")
+async def remove_service_interest(
+    interest_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Remove user's interest in a coming soon service
+    """
+    # Check if interest exists and belongs to user
+    interest = await db.service_interests.find_one({"id": interest_id}, {"_id": 0})
+    if not interest:
+        raise HTTPException(status_code=404, detail="Interest record not found")
+    
+    if interest['user_id'] != current_user['id']:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this interest")
+    
+    # Delete the interest
+    await db.service_interests.delete_one({"id": interest_id})
+    
+    return {"message": "Interest removed successfully"}
+
+@api_router.get("/coming-soon-services/{service_id}/interest-count")
+async def get_service_interest_count(
+    service_id: str,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """
+    Get the count of users interested in a coming soon service (admin only)
+    Requirements: 35.5
+    """
+    count = await db.service_interests.count_documents({"service_id": service_id})
+    
+    return {
+        "service_id": service_id,
+        "interest_count": count
+    }
 
 # ============ ROOT ROUTES ============
 

@@ -127,7 +127,7 @@ const LandingPage = () => {
                 <div 
                   key={index} 
                   className="flex flex-col items-center space-y-2 cursor-pointer group"
-                  onClick={() => navigate('/search')}
+                  onClick={() => navigate('/services')}
                 >
                   <div className={`w-16 h-16 ${category.color} rounded-full flex items-center justify-center group-hover:scale-110 transition-transform`}>
                     <category.icon className="w-8 h-8 text-white" />
@@ -254,12 +254,12 @@ const LandingPage = () => {
           {/* Service Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { name: 'Doctor Consultation', icon: Stethoscope, color: 'text-blue-600', bg: 'bg-blue-50' },
-              { name: 'Lab Tests', icon: Activity, color: 'text-green-600', bg: 'bg-green-50' },
-              { name: 'Dental Care', icon: Heart, color: 'text-purple-600', bg: 'bg-purple-50' },
-              { name: 'Diagnostic Imaging', icon: Shield, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+              { name: 'Doctor Consultation', icon: Stethoscope, color: 'text-blue-600', bg: 'bg-blue-50', category: 'doctors' },
+              { name: 'Lab Tests', icon: Activity, color: 'text-green-600', bg: 'bg-green-50', category: 'labs' },
+              { name: 'Dental Care', icon: Heart, color: 'text-purple-600', bg: 'bg-purple-50', category: 'dentists' },
+              { name: 'Diagnostic Imaging', icon: Shield, color: 'text-indigo-600', bg: 'bg-indigo-50', category: 'ultrasound' },
             ].map((service, index) => (
-              <Card key={index} className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate('/search')}>
+              <Card key={index} className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate(`/services?category=${service.category}`)}>
                 <CardContent className="p-6 text-center">
                   <div className={`w-16 h-16 ${service.bg} rounded-full flex items-center justify-center mx-auto mb-4`}>
                     <service.icon className={`w-8 h-8 ${service.color}`} />
@@ -268,6 +268,17 @@ const LandingPage = () => {
                 </CardContent>
               </Card>
             ))}
+          </div>
+          
+          <div className="flex justify-center mt-8">
+            <Button 
+              size="lg"
+              variant="outline"
+              className="border-2 border-blue-600 text-blue-600 hover:bg-blue-50"
+              onClick={() => navigate('/services')}
+            >
+              View All Services
+            </Button>
           </div>
         </div>
       </section>
@@ -317,7 +328,11 @@ const LandingPage = () => {
               { name: 'Health Articles', emoji: '📚' },
               { name: 'Prescription Scanner', emoji: '📱' },
             ].map((feature, index) => (
-              <Card key={index} className="hover:shadow-md transition-shadow opacity-75">
+              <Card 
+                key={index} 
+                className="hover:shadow-md transition-shadow opacity-75 cursor-pointer"
+                onClick={() => navigate('/services')}
+              >
                 <CardContent className="p-6 text-center">
                   <div className="text-4xl mb-3">{feature.emoji}</div>
                   <p className="text-sm font-medium text-gray-700">{feature.name}</p>
@@ -327,6 +342,16 @@ const LandingPage = () => {
                 </CardContent>
               </Card>
             ))}
+          </div>
+
+          <div className="flex justify-center mt-8">
+            <Button 
+              size="lg"
+              className="bg-blue-600 hover:bg-blue-700"
+              onClick={() => navigate('/services')}
+            >
+              View All Services →
+            </Button>
           </div>
         </div>
       </section>
