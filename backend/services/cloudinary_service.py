@@ -99,3 +99,48 @@ class CloudinaryService:
         except Exception as e:
             print(f"Cloudinary URL generation error: {e}")
             return None
+    
+    async def upload_file(self, file, folder: str = 'healthradar'):
+        """Upload file (async) to Cloudinary from FastAPI UploadFile"""
+        if not self.enabled:
+            return {'success': False, 'message': 'Cloudinary not enabled'}
+        
+        try:
+            # Read file content
+            content = await file.read()
+            
+            # Create temporary file
+            with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as tmp:
+                tmp.write(content)
+                tmp_path = tmp.name
+            
+            try:
+                # Determine resource type based on file extension
+                file_ext = os.path.splitext(file.filename)[1].lower()
+                if file_ext in ['.jpg', '.jpeg', '.png', '.gif', '.webp']:
+                    resource_type = 'image'
+                else:
+                    resource_type = 'raw'
+                
+                # Upload to Cloudinary
+                result = cloudinary.uploader.upload(
+                    tmp_path,
+                    folder=folder,
+                    resource_type=resource_type
+                )
+                
+                return {
+                    'success': True,
+                    'url': result.get('secure_url'),
+                    'public_id': result.get('public_id'),
+                    'format': result.get('format'),
+                    'resource_type': result.get('resource_type')
+                }
+            finally:
+                # Clean up temp file
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+        
+        except Exception as e:
+            print(f"Cloudinary async upload error: {e}")
+            return {'success': False, 'message': str(e)}

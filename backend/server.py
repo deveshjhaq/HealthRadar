@@ -19,6 +19,8 @@ import random
 from .services.payment_service import CashfreePaymentService
 from .services.sms_service import Fast2SMSService
 from .services.cloudinary_service import CloudinaryService
+from .services.imagekit_service import ImageKitService
+from .services.appwrite_service import AppwriteService
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -39,6 +41,8 @@ security = HTTPBearer()
 payment_service = CashfreePaymentService()
 sms_service = Fast2SMSService()
 cloudinary_service = CloudinaryService()
+imagekit_service = ImageKitService()
+appwrite_service = AppwriteService()
 
 # Create upload directories (use project-relative path for local dev)
 UPLOAD_DIR = ROOT_DIR / "uploads"
@@ -3706,6 +3710,270 @@ async def delete_file_cloudinary(public_id: str):
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Delete failed: {str(e)}")
+
+# ============================================================
+# IMAGEKIT UPLOAD ENDPOINTS
+# ============================================================
+
+@api_router.post("/upload/imagekit")
+async def upload_file_imagekit(
+    file: UploadFile = File(...),
+    folder: str = "healthradar"
+):
+    """Upload file to ImageKit"""
+    try:
+        result = await imagekit_service.upload_file(file, folder)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "url": result['url'],
+                "file_id": result['file_id'],
+                "name": result['name'],
+                "thumbnail_url": result.get('thumbnail_url'),
+                "file_type": result['file_type'],
+                "size": result['size'],
+                "message": "File uploaded successfully"
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
+
+@api_router.delete("/upload/imagekit/{file_id}")
+async def delete_file_imagekit(file_id: str):
+    """Delete file from ImageKit"""
+    try:
+        result = imagekit_service.delete_file(file_id)
+        
+        if result['success']:
+            return {
+                "success": True,
+                "message": "File deleted successfully"
+            }
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Delete failed: {str(e)}")
+
+@api_router.get("/upload/imagekit/{file_id}")
+async def get_file_details_imagekit(file_id: str):
+    """Get file details from ImageKit"""
+    try:
+        result = imagekit_service.get_file_details(file_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=404, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get file details: {str(e)}")
+
+@api_router.get("/upload/imagekit/list/{folder}")
+async def list_files_imagekit(folder: str = None, limit: int = 100):
+    """List files from ImageKit folder"""
+    try:
+        result = imagekit_service.list_files(folder, limit)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list files: {str(e)}")
+
+# ============================================================
+# APPWRITE ENDPOINTS (Database, Storage, Users)
+# ============================================================
+
+# Database Operations
+@api_router.post("/appwrite/database/{collection_id}/documents")
+async def create_appwrite_document(collection_id: str, data: dict):
+    """Create document in Appwrite database"""
+    try:
+        result = await appwrite_service.create_document(collection_id, data)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create document: {str(e)}")
+
+@api_router.get("/appwrite/database/{collection_id}/documents/{document_id}")
+async def get_appwrite_document(collection_id: str, document_id: str):
+    """Get document from Appwrite database"""
+    try:
+        result = await appwrite_service.get_document(collection_id, document_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=404, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get document: {str(e)}")
+
+@api_router.get("/appwrite/database/{collection_id}/documents")
+async def list_appwrite_documents(collection_id: str, limit: int = 25):
+    """List documents from Appwrite database"""
+    try:
+        result = await appwrite_service.list_documents(collection_id, limit=limit)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list documents: {str(e)}")
+
+@api_router.put("/appwrite/database/{collection_id}/documents/{document_id}")
+async def update_appwrite_document(collection_id: str, document_id: str, data: dict):
+    """Update document in Appwrite database"""
+    try:
+        result = await appwrite_service.update_document(collection_id, document_id, data)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to update document: {str(e)}")
+
+@api_router.delete("/appwrite/database/{collection_id}/documents/{document_id}")
+async def delete_appwrite_document(collection_id: str, document_id: str):
+    """Delete document from Appwrite database"""
+    try:
+        result = await appwrite_service.delete_document(collection_id, document_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
+
+# Storage Operations
+@api_router.post("/appwrite/storage/{bucket_id}/files")
+async def upload_appwrite_file(bucket_id: str, file: UploadFile = File(...)):
+    """Upload file to Appwrite storage"""
+    try:
+        result = await appwrite_service.upload_file(file, bucket_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to upload file: {str(e)}")
+
+@api_router.get("/appwrite/storage/{bucket_id}/files/{file_id}")
+async def get_appwrite_file(bucket_id: str, file_id: str):
+    """Get file from Appwrite storage"""
+    try:
+        result = await appwrite_service.get_file(bucket_id, file_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=404, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get file: {str(e)}")
+
+@api_router.delete("/appwrite/storage/{bucket_id}/files/{file_id}")
+async def delete_appwrite_file(bucket_id: str, file_id: str):
+    """Delete file from Appwrite storage"""
+    try:
+        result = await appwrite_service.delete_file(bucket_id, file_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete file: {str(e)}")
+
+@api_router.get("/appwrite/storage/{bucket_id}/files")
+async def list_appwrite_files(bucket_id: str, limit: int = 25):
+    """List files from Appwrite storage"""
+    try:
+        result = await appwrite_service.list_files(bucket_id, limit)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list files: {str(e)}")
+
+# User Operations
+@api_router.post("/appwrite/users")
+async def create_appwrite_user(email: str, password: str, name: str):
+    """Create user in Appwrite"""
+    try:
+        result = await appwrite_service.create_user(email, password, name)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create user: {str(e)}")
+
+@api_router.get("/appwrite/users/{user_id}")
+async def get_appwrite_user(user_id: str):
+    """Get user from Appwrite"""
+    try:
+        result = await appwrite_service.get_user(user_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=404, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get user: {str(e)}")
+
+@api_router.get("/appwrite/users")
+async def list_appwrite_users(limit: int = 25):
+    """List users from Appwrite"""
+    try:
+        result = await appwrite_service.list_users(limit)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list users: {str(e)}")
+
+@api_router.delete("/appwrite/users/{user_id}")
+async def delete_appwrite_user(user_id: str):
+    """Delete user from Appwrite"""
+    try:
+        result = await appwrite_service.delete_user(user_id)
+        
+        if result['success']:
+            return result
+        else:
+            raise HTTPException(status_code=500, detail=result['message'])
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete user: {str(e)}")
 
 # ============================================================
 # LOCATION & MAPPING ENDPOINTS

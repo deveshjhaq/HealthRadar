@@ -73,8 +73,15 @@ GET /api/providers/nearby?lat=28.6139&lng=77.2090&radius_km=10
 
 ### File Upload
 ```bash
+# Cloudinary
 POST /api/upload/cloudinary (multipart/form-data)
 DELETE /api/upload/cloudinary/{public_id}
+
+# ImageKit
+POST /api/upload/imagekit (multipart/form-data)
+DELETE /api/upload/imagekit/{file_id}
+GET /api/upload/imagekit/{file_id}
+GET /api/upload/imagekit/list/{folder}
 ```
 
 ### Video
