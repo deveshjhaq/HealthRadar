@@ -4188,98 +4188,35 @@ logger = logging.getLogger(__name__)
 @app.on_event("startup")
 async def startup_db_client():
     """Initialize database indexes on startup"""
+    async def create_index_safe(collection, keys, **kwargs):
+        """Create index with error handling for existing indexes"""
+        try:
+            await collection.create_index(keys, **kwargs)
+        except Exception as e:
+            if 'already exists' in str(e) or 'IndexOptionsConflict' in str(e):
+                logger.debug(f"Index already exists: {kwargs.get('name', 'unnamed')}")
+            else:
+                logger.warning(f"Error creating index {kwargs.get('name', 'unnamed')}: {e}")
+    
     try:
-        # Create compound index on providers for optimized search queries
-        # Supports filtering by status, service_type, and location
-        await db.providers.create_index([
-            ("status", 1),
-            ("service_type", 1),
-            ("location", 1)
-        ], name="provider_search_idx")
+        # Create indexes with safe error handling
+        await create_index_safe(db.providers, [("status", 1), ("service_type", 1), ("location", 1)], name="provider_search_idx")
+        await create_index_safe(db.appointments, [("user_id", 1), ("status", 1), ("appointment_date", 1)], name="appointment_user_idx")
+        await create_index_safe(db.providers, [("parent_hospital_id", 1)], name="provider_hospital_idx")
+        await create_index_safe(db.providers, [("name", "text"), ("specialty", "text")], name="provider_text_idx")
+        await create_index_safe(db.linked_services, [("primary_provider_id", 1)], name="linked_service_primary_idx")
+        await create_index_safe(db.linked_services, [("linked_provider_id", 1)], name="linked_service_linked_idx")
+        await create_index_safe(db.appointments, [("provider_id", 1), ("appointment_date", 1)], name="appointment_provider_idx")
+        await create_index_safe(db.branches, [("provider_id", 1)], name="branch_provider_idx")
+        await create_index_safe(db.reviews, [("provider_id", 1)], name="review_provider_idx")
+        await create_index_safe(db.reviews, [("user_id", 1), ("provider_id", 1)], unique=True, name="review_unique_idx")
+        await create_index_safe(db.notifications, [("user_id", 1), ("created_at", -1)], name="notification_user_idx")
+        await create_index_safe(db.medical_records, [("patient_id", 1)], name="medical_record_patient_idx")
+        await create_index_safe(db.chat_messages, [("appointment_id", 1), ("created_at", 1)], name="chat_message_appointment_idx")
         
-        # Create index on appointments for user queries
-        # Supports filtering by user_id, status, and appointment_date
-        await db.appointments.create_index([
-            ("user_id", 1),
-            ("status", 1),
-            ("appointment_date", 1)
-        ], name="appointment_user_idx")
-        
-        # Create index on providers for hospital queries (Case 1)
-        # Supports fetching all providers within a hospital
-        await db.providers.create_index([
-            ("parent_hospital_id", 1)
-        ], name="provider_hospital_idx")
-        
-        # Create text index on providers for name and specialty search
-        # Supports text-based search queries
-        await db.providers.create_index([
-            ("name", "text"),
-            ("specialty", "text")
-        ], name="provider_text_idx")
-        
-        # Create index on linked_services for primary provider queries (Case 3)
-        # Supports fetching linked services for a provider
-        await db.linked_services.create_index([
-            ("primary_provider_id", 1)
-        ], name="linked_service_primary_idx")
-        
-        # Create index on linked_services for linked provider queries
-        # Supports checking if a provider is linked
-        await db.linked_services.create_index([
-            ("linked_provider_id", 1)
-        ], name="linked_service_linked_idx")
-        
-        # Create index on appointments for provider queries
-        # Supports fetching appointments for a provider
-        await db.appointments.create_index([
-            ("provider_id", 1),
-            ("appointment_date", 1)
-        ], name="appointment_provider_idx")
-        
-        # Create index on branches for provider queries
-        # Supports fetching all branches for a provider
-        await db.branches.create_index([
-            ("provider_id", 1)
-        ], name="branch_provider_idx")
-        
-        # Create index on reviews for provider queries
-        # Supports fetching reviews for a provider
-        await db.reviews.create_index([
-            ("provider_id", 1)
-        ], name="review_provider_idx")
-        
-        # Create compound index on reviews for duplicate prevention
-        # Supports checking if user already reviewed a provider
-        await db.reviews.create_index([
-            ("user_id", 1),
-            ("provider_id", 1)
-        ], unique=True, name="review_unique_idx")
-        
-        # Create index on notifications for user queries
-        # Supports fetching notifications for a user
-        await db.notifications.create_index([
-            ("user_id", 1),
-            ("created_at", -1)
-        ], name="notification_user_idx")
-        
-        # Create index on medical_records for patient queries
-        # Supports fetching medical records for a patient
-        await db.medical_records.create_index([
-            ("patient_id", 1)
-        ], name="medical_record_patient_idx")
-        
-        # Create index on chat_messages for appointment queries
-        # Supports fetching messages for an appointment
-        await db.chat_messages.create_index([
-            ("appointment_id", 1),
-            ("created_at", 1)
-        ], name="chat_message_appointment_idx")
-        
-        logger.info("Database indexes created successfully")
+        logger.info("Database indexes initialized successfully")
     except Exception as e:
-        logger.error(f"Error creating database indexes: {e}")
-        # Don't fail startup if indexes already exist
+        logger.error(f"Error initializing database indexes: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
