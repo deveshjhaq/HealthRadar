@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AuthContext } from '@/App';
-import { Stethoscope } from 'lucide-react';
+import { AuthContext, API } from '@/App';
+import { Stethoscope, CheckCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import axios from 'axios';
 
 const AuthPage = () => {
   const navigate = useNavigate();
@@ -21,6 +23,13 @@ const AuthPage = () => {
     password: '',
     role: 'end_user'
   });
+  
+  // OTP verification state
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -30,8 +39,57 @@ const AuthPage = () => {
     }
   };
 
+  const handleSendOtp = async () => {
+    if (!registerData.phone || registerData.phone.length < 10) {
+      toast.error('Please enter a valid phone number');
+      return;
+    }
+    
+    setSendingOtp(true);
+    try {
+      await axios.post(`${API}/sms/send-otp`, {
+        phone: registerData.phone,
+        purpose: 'verification'
+      });
+      setOtpSent(true);
+      toast.success('OTP sent to your phone!');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to send OTP');
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!otpCode || otpCode.length !== 6) {
+      toast.error('Please enter 6-digit OTP');
+      return;
+    }
+    
+    setVerifyingOtp(true);
+    try {
+      await axios.post(`${API}/sms/verify-otp`, {
+        phone: registerData.phone,
+        code: otpCode,
+        purpose: 'verification'
+      });
+      setPhoneVerified(true);
+      toast.success('Phone verified successfully! ✓');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Invalid or expired OTP');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
   const handleRegister = async (e) => {
     e.preventDefault();
+    
+    if (!phoneVerified) {
+      toast.error('Please verify your phone number first');
+      return;
+    }
+    
     const success = await register(registerData);
     if (success) {
       navigate('/dashboard');
@@ -122,17 +180,73 @@ const AuthPage = () => {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="register-phone">Phone</Label>
-                    <Input
-                      id="register-phone"
-                      type="tel"
-                      placeholder="+91 98765 43210"
-                      value={registerData.phone}
-                      onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
-                      required
-                      data-testid="register-phone-input"
-                    />
+                    <Label htmlFor="register-phone">Phone Number *</Label>
+                    <div className="flex space-x-2">
+                      <Input
+                        id="register-phone"
+                        type="tel"
+                        placeholder="9876543210"
+                        value={registerData.phone}
+                        onChange={(e) => {
+                          setRegisterData({ ...registerData, phone: e.target.value });
+                          setOtpSent(false);
+                          setPhoneVerified(false);
+                        }}
+                        required
+                        disabled={phoneVerified}
+                        data-testid="register-phone-input"
+                        className={phoneVerified ? 'bg-green-50 border-green-500' : ''}
+                      />
+                      {!phoneVerified ? (
+                        <Button
+                          type="button"
+                          onClick={handleSendOtp}
+                          disabled={sendingOtp || !registerData.phone}
+                          variant="outline"
+                        >
+                          {sendingOtp ? 'Sending...' : otpSent ? 'Resend OTP' : 'Send OTP'}
+                        </Button>
+                      ) : (
+                        <Button type="button" disabled variant="outline" className="bg-green-50">
+                          <CheckCircle className="w-4 h-4 text-green-600" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
+                  
+                  {otpSent && !phoneVerified && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <Label htmlFor="otp-input">Enter OTP</Label>
+                      <div className="flex space-x-2 mt-2">
+                        <Input
+                          id="otp-input"
+                          type="text"
+                          placeholder="Enter 6-digit OTP"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value)}
+                          maxLength={6}
+                          className="flex-1"
+                        />
+                        <Button
+                          type="button"
+                          onClick={handleVerifyOtp}
+                          disabled={verifyingOtp || otpCode.length !== 6}
+                        >
+                          {verifyingOtp ? 'Verifying...' : 'Verify'}
+                        </Button>
+                      </div>
+                      <p className="text-xs text-gray-600 mt-2">
+                        OTP sent to {registerData.phone}
+                      </p>
+                    </div>
+                  )}
+                  
+                  {phoneVerified && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center space-x-2">
+                      <CheckCircle className="w-5 h-5 text-green-600" />
+                      <span className="text-sm text-green-700 font-medium">Phone number verified ✓</span>
+                    </div>
+                  )}
                   <div>
                     <Label htmlFor="register-role">Account Type</Label>
                     <Select
@@ -164,9 +278,19 @@ const AuthPage = () => {
                       data-testid="register-password-input"
                     />
                   </div>
-                  <Button type="submit" className="w-full" data-testid="register-submit-btn">
+                  <Button 
+                    type="submit" 
+                    className="w-full" 
+                    data-testid="register-submit-btn"
+                    disabled={!phoneVerified}
+                  >
                     Create Account
                   </Button>
+                  {!phoneVerified && (
+                    <p className="text-xs text-center text-red-600">
+                      Please verify your phone number to continue
+                    </p>
+                  )}
                 </form>
               </TabsContent>
             </Tabs>

@@ -877,6 +877,19 @@ async def register(user_data: UserCreate):
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    # MANDATORY: Check if phone number is verified
+    verified_otp = await db.otps.find_one({
+        "phone": user_data.phone,
+        "is_verified": True,
+        "purpose": "verification"
+    })
+    
+    if not verified_otp:
+        raise HTTPException(
+            status_code=400, 
+            detail="Phone number not verified. Please verify your phone number with OTP first."
+        )
+    
     # Hash password
     hashed_pw = hash_password(user_data.password)
     
