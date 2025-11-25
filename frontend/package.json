@@ -1,6 +1,9 @@
 {
-  "name": "frontend",
-  "version": "0.1.0",
+  "name": "healthradar-frontend",
+  "version": "1.0.0",
+  "description": "HealthRadar - Healthcare Management Platform Frontend",
+  "author": "HealthRadar Development Team",
+  "license": "MIT",
   "private": true,
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",

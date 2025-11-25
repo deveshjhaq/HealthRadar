@@ -677,8 +677,8 @@ This project is licensed under the MIT License.
 
 ## 📞 Support
 
-For support, please email support@healthradar.com or create an issue in the GitHub repository.
+For support, please create an issue in the GitHub repository or contact the development team.
 
 ---
 
-Made with ❤️ by the HealthRadar Team
+© 2025 HealthRadar. All rights reserved.
