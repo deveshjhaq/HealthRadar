@@ -1,4 +1,0 @@
-# file: C:\Users\deves\Downloads\HealthRadar-main\HealthRadar-main\backend\services\payment_service.py
-# hypothesis_version: 6.148.2
-
-['2023-08-01', 'CASHFREE_API_VERSION', 'CASHFREE_APP_ID', 'CASHFREE_MODE', 'CASHFREE_SECRET_KEY', 'Content-Type', 'INR', 'application/json', 'customer_details', 'customer_email', 'customer_id', 'customer_name', 'customer_phone', 'notify_url', 'order_amount', 'order_currency', 'order_id', 'order_meta', 'production', 'return_url', 'x-api-version', 'x-client-id', 'x-client-secret']
