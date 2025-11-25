@@ -40,6 +40,8 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Refund Requests**: Request refunds for cancelled or problematic appointments
 - **Document Viewer**: View uploaded medical documents and reports
 - **Coming Soon Services**: Express interest in upcoming healthcare services with notification system
+- **Health Articles**: Browse and read educational health articles published by providers
+- **Article Search**: Filter articles by category and search by keywords
 
 ### For Healthcare Providers (Doctors, Dentists, Labs, Ultrasound Centers)
 - **Provider Profiles**: Create detailed profiles with specialty, experience, fees, and location
@@ -63,6 +65,8 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Provider Settings**: Manage notification preferences, availability, and booking configurations
 - **Financial Summary**: View detailed financial reports and payout account information
 - **Article Publishing**: Create and publish healthcare articles with admin approval workflow
+- **Article Management**: View submission status, rejection reasons, and view counts
+- **Rich Article Editor**: Publish articles with title, summary, content, category, images, and tags
 
 ### For Hospitals
 - **Hospital Profiles**: Create and manage comprehensive hospital information
@@ -123,6 +127,10 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Notifications**: Sonner for toast notifications
 - **Date Handling**: date-fns library
 - **Carousel**: Embla Carousel for image galleries
+- **Maps**: Google Maps integration for provider location
+- **Video**: Jitsi Meet and ZegoCloud for video consultations
+- **File Upload**: Cloudinary integration for media management
+- **Content Management**: Rich article publishing and management interface
 
 ## 🚀 Getting Started
 
@@ -420,7 +428,7 @@ HealthRadar/
 │   │   └── index.html         # HTML template
 │   ├── src/
 │   │   ├── App.js             # Main React component
-│   │   ├── pages/             # Page components
+│   │   ├── pages/             # Page components (17 pages)
 │   │   │   ├── LandingPage.jsx
 │   │   │   ├── AuthPage.jsx
 │   │   │   ├── PatientAuth.jsx
@@ -433,8 +441,12 @@ HealthRadar/
 │   │   │   ├── BookingPage.jsx
 │   │   │   ├── SearchResults.jsx
 │   │   │   ├── AppointmentDetails.jsx
-│   │   │   └── BranchManagement.jsx
-│   │   ├── components/        # Reusable components
+│   │   │   ├── BranchManagement.jsx
+│   │   │   ├── LinkedServiceBooking.jsx
+│   │   │   ├── ArticlesPage.jsx
+│   │   │   ├── ServicesPage.jsx
+│   │   │   └── APITestPage.jsx
+│   │   ├── components/        # Reusable components (16 components)
 │   │   │   ├── VideoCall.jsx
 │   │   │   ├── AppointmentChat.jsx
 │   │   │   ├── ProviderChats.jsx
@@ -443,6 +455,14 @@ HealthRadar/
 │   │   │   ├── FileUpload.jsx
 │   │   │   ├── PaymentGateway.jsx
 │   │   │   ├── LanguageSelector.jsx
+│   │   │   ├── GoogleMap.jsx
+│   │   │   ├── LocationSearch.jsx
+│   │   │   ├── ArticlePublisher.jsx
+│   │   │   ├── ComingSoonModal.jsx
+│   │   │   ├── LinkedServicesSelector.jsx
+│   │   │   ├── ServiceCard.jsx
+│   │   │   ├── AppwriteDatabase.jsx
+│   │   │   ├── AppwriteStorage.jsx
 │   │   │   └── ui/            # Radix UI components
 │   │   ├── contexts/          # React contexts
 │   │   │   └── LanguageContext.js
