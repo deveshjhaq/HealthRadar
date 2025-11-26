@@ -7,11 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AuthContext, API } from '@/App';
 import { toast } from 'sonner';
-import { Users, UserCog, Building2, Calendar, Stethoscope, LogOut, Shield, Ban, FileText, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
+import { Users, UserCog, Building2, Calendar, Stethoscope, LogOut, Shield, Ban, FileText, CheckCircle, XCircle, Clock, Eye, Wallet, TrendingUp, TrendingDown, Bell, Search, AlertCircle, Activity } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from 'recharts';
 
 const AdminPanel = () => {
   const navigate = useNavigate();
@@ -27,17 +28,53 @@ const AdminPanel = () => {
   const [rejectData, setRejectData] = useState({ providerId: '', reason: '' });
   const [articleRejectData, setArticleRejectData] = useState({ articleId: '', reason: '' });
   const [selectedArticle, setSelectedArticle] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [revenueData, setRevenueData] = useState([]);
+  const [userGrowthData, setUserGrowthData] = useState([]);
+  const [dashboardStats, setDashboardStats] = useState(null);
 
   useEffect(() => {
     if (user && user.role === 'admin') {
       fetchAdminData();
+      generateMockChartData();
     } else {
       navigate('/');
     }
   }, [user]);
 
+  const generateMockChartData = () => {
+    // Generate last 7 days revenue data
+    const revenue = [];
+    const userGrowth = [];
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    
+    for (let i = 0; i < 7; i++) {
+      revenue.push({
+        day: days[i],
+        revenue: Math.floor(15000 + Math.random() * 10000)
+      });
+      
+      userGrowth.push({
+        day: days[i],
+        doctors: Math.floor(5 + Math.random() * 10),
+        patients: Math.floor(20 + Math.random() * 30)
+      });
+    }
+    
+    setRevenueData(revenue);
+    setUserGrowthData(userGrowth);
+  };
+
   const fetchAdminData = async () => {
     try {
+      // Fetch dashboard stats
+      try {
+        const dashboardRes = await axios.get(`${API}/dashboard/admin`);
+        setDashboardStats(dashboardRes.data);
+      } catch (err) {
+        console.error('Failed to fetch dashboard stats:', err);
+      }
+
       const statsRes = await axios.get(`${API}/admin/stats`);
       setStats(statsRes.data);
       
@@ -153,25 +190,98 @@ const AdminPanel = () => {
     );
   }
 
+  const getRecentActivity = () => {
+    const activities = [];
+    
+    if (pendingApprovals.length > 0) {
+      pendingApprovals.slice(0, 3).forEach(({ provider }) => {
+        activities.push({
+          id: `provider-${provider.id}`,
+          text: `${provider.name} uploaded KYC document`,
+          time: new Date(provider.created_at),
+          type: 'provider'
+        });
+      });
+    }
+    
+    if (pendingArticles.length > 0) {
+      pendingArticles.slice(0, 2).forEach((article) => {
+        activities.push({
+          id: `article-${article.id}`,
+          text: `${article.author_name} submitted article: ${article.title}`,
+          time: new Date(article.created_at),
+          type: 'article'
+        });
+      });
+    }
+    
+    if (auditLogs.length > 0) {
+      auditLogs.slice(0, 3).forEach((log) => {
+        activities.push({
+          id: `log-${log.id}`,
+          text: `Admin ${log.action} ${log.resource_type}`,
+          time: new Date(log.timestamp),
+          type: 'audit'
+        });
+      });
+    }
+    
+    return activities.sort((a, b) => b.time - a.time).slice(0, 8);
+  };
+
+  const getTimeAgo = (date) => {
+    const seconds = Math.floor((new Date() - date) / 1000);
+    
+    if (seconds < 60) return `${seconds} seconds ago`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} mins ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
+    return `${Math.floor(seconds / 86400)} days ago`;
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      {/* Header with Search and Notifications */}
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <div className="flex items-center justify-between">
+            {/* Logo */}
             <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/')}>
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-lg">
                 <Stethoscope className="w-6 h-6 text-white" />
               </div>
-              <span className="text-2xl font-bold text-gray-900">HealthRadar</span>
+              <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">HealthRadar</span>
             </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2 text-gray-700">
-                <Shield className="w-5 h-5 text-blue-600" />
-                <span className="font-medium">{user?.name}</span>
-                <Badge variant="destructive">Admin</Badge>
+
+            {/* Search Bar */}
+            <div className="flex-1 max-w-2xl mx-8">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder="Search providers, users, articles..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 pr-4 w-full border-gray-300 focus:ring-2 focus:ring-blue-500"
+                />
               </div>
-              <Button variant="outline" onClick={handleLogout} data-testid="admin-logout-btn">
+            </div>
+
+            {/* Right Section */}
+            <div className="flex items-center space-x-4">
+              <Button variant="ghost" size="icon" className="relative">
+                <Bell className="w-5 h-5 text-gray-600" />
+                {(pendingApprovals.length + pendingArticles.length) > 0 && (
+                  <span className="absolute top-0 right-0 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
+                    {pendingApprovals.length + pendingArticles.length}
+                  </span>
+                )}
+              </Button>
+              <div className="flex items-center space-x-2 px-3 py-2 bg-gray-100 rounded-lg">
+                <Shield className="w-5 h-5 text-blue-600" />
+                <span className="font-medium text-gray-700">{user?.name}</span>
+                <Badge variant="destructive" className="ml-2">Admin</Badge>
+              </div>
+              <Button variant="outline" onClick={handleLogout} className="shadow-sm" data-testid="admin-logout-btn">
                 <LogOut className="w-4 h-4 mr-2" />
                 Logout
               </Button>
@@ -181,73 +291,233 @@ const AdminPanel = () => {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
+        {/* Page Title */}
+        <div className="mb-6">
           <h1 className="text-3xl font-bold text-gray-900 mb-2" data-testid="admin-panel-title">
-            Admin Panel
+            Dashboard Overview
           </h1>
-          <p className="text-gray-600">Manage platform users, providers, and system settings</p>
+          <p className="text-gray-600">Monitor your platform's performance and manage operations</p>
         </div>
 
-        {/* Stats */}
-        {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <Card data-testid="total-users-card">
+        {/* Enhanced Stats Cards with Trends */}
+        {(stats || dashboardStats) && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            {/* Total Revenue Card */}
+            <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 shadow-lg hover:shadow-xl transition-shadow" data-testid="total-revenue-card">
               <CardContent className="p-6">
-                <div className="flex items-center space-x-4">
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <Users className="w-6 h-6 text-blue-600" />
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm text-blue-700 font-medium mb-1">Total Revenue</p>
+                    <h3 className="text-3xl font-bold text-blue-900 mb-2">
+                      ₹ {((stats?.total_appointments || 0) * 500).toLocaleString()}
+                    </h3>
+                    <div className="flex items-center space-x-1">
+                      <TrendingUp className="w-4 h-4 text-green-600" />
+                      <span className="text-xs text-green-700 bg-green-100 px-2 py-1 rounded-full font-medium">
+                        +12.5% this month
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Total Users</p>
-                    <p className="text-2xl font-bold text-gray-900">{stats.total_users}</p>
+                  <div className="p-3 bg-blue-200 rounded-full">
+                    <Wallet className="w-8 h-8 text-blue-700" />
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card data-testid="total-providers-card">
+            {/* Pending Approvals Card */}
+            <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 shadow-lg hover:shadow-xl transition-shadow" data-testid="pending-approvals-card">
               <CardContent className="p-6">
-                <div className="flex items-center space-x-4">
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <UserCog className="w-6 h-6 text-green-600" />
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm text-orange-700 font-medium mb-1">Pending Approvals</p>
+                    <h3 className="text-3xl font-bold text-orange-900 mb-2">{pendingApprovals.length}</h3>
+                    <div className="flex items-center space-x-1">
+                      <AlertCircle className="w-4 h-4 text-orange-600" />
+                      <span className="text-xs text-orange-700 bg-orange-100 px-2 py-1 rounded-full font-medium">
+                        Needs attention
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Providers</p>
-                    <p className="text-2xl font-bold text-green-600">{stats.total_providers}</p>
+                  <div className="p-3 bg-orange-200 rounded-full">
+                    <Clock className="w-8 h-8 text-orange-700" />
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card data-testid="total-hospitals-card">
+            {/* Total Appointments Card */}
+            <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 shadow-lg hover:shadow-xl transition-shadow" data-testid="total-appointments-card">
               <CardContent className="p-6">
-                <div className="flex items-center space-x-4">
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                    <Building2 className="w-6 h-6 text-purple-600" />
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm text-purple-700 font-medium mb-1">Total Appointments</p>
+                    <h3 className="text-3xl font-bold text-purple-900 mb-2">
+                      {(dashboardStats?.platform_statistics?.total_appointments || stats?.total_appointments || 0)}
+                    </h3>
+                    <div className="flex items-center space-x-1">
+                      <TrendingUp className="w-4 h-4 text-green-600" />
+                      <span className="text-xs text-green-700 bg-green-100 px-2 py-1 rounded-full font-medium">
+                        +8% this week
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Hospitals</p>
-                    <p className="text-2xl font-bold text-purple-600">{stats.total_hospitals}</p>
+                  <div className="p-3 bg-purple-200 rounded-full">
+                    <Calendar className="w-8 h-8 text-purple-700" />
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card data-testid="total-appointments-card">
+            {/* Active Users Card */}
+            <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 shadow-lg hover:shadow-xl transition-shadow" data-testid="total-users-card">
               <CardContent className="p-6">
-                <div className="flex items-center space-x-4">
-                  <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                    <Calendar className="w-6 h-6 text-orange-600" />
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm text-green-700 font-medium mb-1">Active Users</p>
+                    <h3 className="text-3xl font-bold text-green-900 mb-2">
+                      {(dashboardStats?.platform_statistics?.total_users || stats?.total_users || 0)}
+                    </h3>
+                    <div className="flex items-center space-x-1">
+                      <TrendingUp className="w-4 h-4 text-green-600" />
+                      <span className="text-xs text-green-700 bg-green-100 px-2 py-1 rounded-full font-medium">
+                        +15 today
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Appointments</p>
-                    <p className="text-2xl font-bold text-orange-600">{stats.total_appointments}</p>
+                  <div className="p-3 bg-green-200 rounded-full">
+                    <Users className="w-8 h-8 text-green-700" />
                   </div>
                 </div>
               </CardContent>
             </Card>
           </div>
         )}
+
+        {/* Charts and Quick Actions Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {/* Revenue Chart */}
+          <Card className="lg:col-span-2 shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <TrendingUp className="w-5 h-5 mr-2 text-blue-600" />
+                Revenue Overview (Last 7 Days)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={250}>
+                <LineChart data={revenueData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="day" />
+                  <YAxis />
+                  <RechartsTooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} name="Revenue (₹)" />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Quick Actions / Pending Providers */}
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center text-base">
+                <AlertCircle className="w-5 h-5 mr-2 text-orange-600" />
+                Quick Actions
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {pendingApprovals.length === 0 ? (
+                  <div className="text-center py-6">
+                    <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-2" />
+                    <p className="text-sm text-gray-600">All caught up!</p>
+                  </div>
+                ) : (
+                  pendingApprovals.slice(0, 3).map(({ provider }) => (
+                    <div key={provider.id} className="p-3 bg-orange-50 rounded-lg border border-orange-200">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="font-medium text-sm text-gray-900">{provider.name}</p>
+                          <p className="text-xs text-gray-600 capitalize">{provider.service_type}</p>
+                        </div>
+                        <Badge variant="outline" className="text-orange-600 border-orange-600">Pending</Badge>
+                      </div>
+                      <div className="flex space-x-2 mt-2">
+                        <Button size="sm" variant="default" className="flex-1 h-8 text-xs" onClick={() => handleApproveProvider(provider.id)}>
+                          ✓ Approve
+                        </Button>
+                        <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => setRejectData({ providerId: provider.id, reason: '' })}>
+                          ✗ Reject
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* User Growth Chart and Recent Activity */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          {/* User Growth Chart */}
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Users className="w-5 h-5 mr-2 text-purple-600" />
+                User Growth (Last 7 Days)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={userGrowthData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="day" />
+                  <YAxis />
+                  <RechartsTooltip />
+                  <Legend />
+                  <Bar dataKey="doctors" fill="#8b5cf6" name="Doctors" />
+                  <Bar dataKey="patients" fill="#10b981" name="Patients" />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Recent Activity */}
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Activity className="w-5 h-5 mr-2 text-blue-600" />
+                Recent Activity
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3 max-h-64 overflow-y-auto">
+                {getRecentActivity().length === 0 ? (
+                  <div className="text-center py-6">
+                    <Activity className="w-12 h-12 text-gray-400 mx-auto mb-2" />
+                    <p className="text-sm text-gray-600">No recent activity</p>
+                  </div>
+                ) : (
+                  getRecentActivity().map((activity) => (
+                    <div key={activity.id} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors">
+                      <div className={`w-2 h-2 mt-2 rounded-full ${
+                        activity.type === 'provider' ? 'bg-orange-500' :
+                        activity.type === 'article' ? 'bg-blue-500' :
+                        'bg-green-500'
+                      }`} />
+                      <div className="flex-1">
+                        <p className="text-sm text-gray-900">{activity.text}</p>
+                        <p className="text-xs text-gray-500 mt-1">{getTimeAgo(activity.time)}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Tabs for Users, Pending Approvals, Articles and Audit Logs */}
         <Tabs defaultValue="approvals" className="space-y-6">
