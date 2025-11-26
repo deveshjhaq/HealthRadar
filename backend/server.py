@@ -22,6 +22,7 @@ try:
     from backend.services.cloudinary_service import CloudinaryService
     from backend.services.imagekit_service import ImageKitService
     from backend.services.appwrite_service import AppwriteService
+    from backend.services.appwrite_sync_service import appwrite_sync
 except ModuleNotFoundError:
     # Fallback to relative imports if running from backend directory
     from services.payment_service import CashfreePaymentService
@@ -29,6 +30,7 @@ except ModuleNotFoundError:
     from services.cloudinary_service import CloudinaryService
     from services.imagekit_service import ImageKitService
     from services.appwrite_service import AppwriteService
+    from services.appwrite_sync_service import appwrite_sync
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -936,6 +938,12 @@ async def register(user_data: UserCreate):
     
     await db.users.insert_one(doc)
     
+    # Sync to Appwrite for real-time features
+    await appwrite_sync.sync_user_to_appwrite({
+        **doc,
+        'phone_verified': True  # OTP verified
+    })
+    
     # Generate token
     token = create_token(user_obj.id, user_obj.email, user_obj.role)
     
@@ -962,6 +970,50 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     if isinstance(current_user['created_at'], str):
         current_user['created_at'] = datetime.fromisoformat(current_user['created_at'])
     return User(**current_user)
+
+@api_router.post("/auth/change-password")
+async def change_password(
+    password_data: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """Change user password"""
+    current_password = password_data.get("current_password")
+    new_password = password_data.get("new_password")
+    
+    if not current_password or not new_password:
+        raise HTTPException(status_code=400, detail="Current and new password required")
+    
+    if len(new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters")
+    
+    # Get user with password
+    user = await db.users.find_one({"id": current_user['id']})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Verify current password
+    if not verify_password(current_password, user['password']):
+        raise HTTPException(status_code=401, detail="Current password is incorrect")
+    
+    # Hash new password
+    hashed_new_password = hash_password(new_password)
+    
+    # Update password
+    await db.users.update_one(
+        {"id": current_user['id']},
+        {"$set": {"password": hashed_new_password}}
+    )
+    
+    # Log password change
+    await db.audit_logs.insert_one({
+        "action": "password_changed",
+        "user_id": current_user['id'],
+        "user_email": current_user['email'],
+        "timestamp": datetime.now().isoformat(),
+        "ip_address": None  # Can be added from request if needed
+    })
+    
+    return {"message": "Password changed successfully"}
 
 # ============ PROVIDER ROUTES ============
 
@@ -4356,3 +4408,15 @@ async def startup_db_client():
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+
+# Run the FastAPI app with Uvicorn when executed directly
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", "5000"))
+    host = os.environ.get("HOST", "0.0.0.0")
+    uvicorn.run(
+        "server:app",
+        host=host,
+        port=port,
+        reload=False
+    )
