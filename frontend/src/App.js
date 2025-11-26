@@ -24,7 +24,36 @@ import ServicesPage from "@/pages/ServicesPage";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsConditions from "@/pages/TermsConditions";
 import RefundPolicy from "@/pages/RefundPolicy";
+import AdminLayout from "@/pages/admin/AdminLayout";
+import ProvidersPending from "@/pages/admin/ProvidersPending";
+import UsersManagement from "@/pages/admin/UsersManagement";
+import FinanceRefunds from "@/pages/admin/FinanceRefunds";
+import ContentManagement from "@/pages/admin/ContentManagement";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+
+const AdminDashboard = () => (
+  <div>
+    <h2 className="text-2xl font-semibold mb-4">Admin Dashboard</h2>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="bg-white border rounded p-4">
+        <p className="font-semibold">Total Revenue</p>
+        <p className="text-gray-600">See Financials section</p>
+      </div>
+      <div className="bg-white border rounded p-4">
+        <p className="font-semibold">Pending Approvals</p>
+        <p className="text-gray-600">Check Provider Verification</p>
+      </div>
+      <div className="bg-white border rounded p-4">
+        <p className="font-semibold">Active Users</p>
+        <p className="text-gray-600">Users Management</p>
+      </div>
+      <div className="bg-white border rounded p-4">
+        <p className="font-semibold">Recent Activity</p>
+        <p className="text-gray-600">Audit Logs</p>
+      </div>
+    </div>
+  </div>
+);
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -146,6 +175,14 @@ function App() {
               <Route path="/search" element={<SearchResults />} />
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/articles" element={<ArticlesPage />} />
+              {/* Admin routes */}
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<AdminDashboard />} />
+                <Route path="providers/pending" element={<ProvidersPending />} />
+                <Route path="users" element={<UsersManagement />} />
+                <Route path="finance/refunds" element={<FinanceRefunds />} />
+                <Route path="content" element={<ContentManagement />} />
+              </Route>
               <Route path="/articles/:id" element={<ArticlesPage />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsConditions />} />
