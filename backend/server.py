@@ -608,6 +608,31 @@ class ServiceInterest(BaseModel):
 class ServiceInterestCreate(BaseModel):
     service_id: str
 
+# FAQ Model
+class FAQ(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    question: str
+    answer: str
+    category: str = "general"  # general, appointment, payment, services, etc.
+    order: int = 0  # For sorting
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class FAQCreate(BaseModel):
+    question: str
+    answer: str
+    category: str = "general"
+    order: int = 0
+
+class FAQUpdate(BaseModel):
+    question: Optional[str] = None
+    answer: Optional[str] = None
+    category: Optional[str] = None
+    order: Optional[int] = None
+    is_active: Optional[bool] = None
+
 # ============ HELPER FUNCTIONS ============
 
 def hash_password(password: str) -> str:
@@ -1615,6 +1640,95 @@ async def payment_webhook(request_data: dict):
                     )
     
     return {"status": "success"}
+
+# ============ FAQ ROUTES ============
+
+@api_router.get("/faqs")
+async def get_faqs(category: Optional[str] = None):
+    """Get all active FAQs, optionally filtered by category"""
+    filter_query = {"is_active": True}
+    if category:
+        filter_query['category'] = category
+    
+    faqs = await db.faqs.find(filter_query, {"_id": 0}).sort("order", 1).to_list(1000)
+    
+    for faq in faqs:
+        if isinstance(faq.get('created_at'), str):
+            faq['created_at'] = datetime.fromisoformat(faq['created_at'])
+        if isinstance(faq.get('updated_at'), str):
+            faq['updated_at'] = datetime.fromisoformat(faq['updated_at'])
+    
+    return faqs
+
+@api_router.get("/faqs/{faq_id}")
+async def get_faq(faq_id: str):
+    """Get a specific FAQ by ID"""
+    faq = await db.faqs.find_one({"id": faq_id}, {"_id": 0})
+    if not faq:
+        raise HTTPException(status_code=404, detail="FAQ not found")
+    
+    if isinstance(faq.get('created_at'), str):
+        faq['created_at'] = datetime.fromisoformat(faq['created_at'])
+    if isinstance(faq.get('updated_at'), str):
+        faq['updated_at'] = datetime.fromisoformat(faq['updated_at'])
+    
+    return FAQ(**faq)
+
+@api_router.post("/admin/faqs", response_model=FAQ)
+async def create_faq(
+    faq_data: FAQCreate,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """Create a new FAQ (admin only)"""
+    faq_obj = FAQ(**faq_data.model_dump())
+    
+    doc = faq_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = doc['updated_at'].isoformat()
+    
+    await db.faqs.insert_one(doc)
+    
+    return faq_obj
+
+@api_router.patch("/admin/faqs/{faq_id}", response_model=FAQ)
+async def update_faq(
+    faq_id: str,
+    faq_update: FAQUpdate,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """Update an existing FAQ (admin only)"""
+    existing_faq = await db.faqs.find_one({"id": faq_id}, {"_id": 0})
+    if not existing_faq:
+        raise HTTPException(status_code=404, detail="FAQ not found")
+    
+    update_data = {k: v for k, v in faq_update.model_dump().items() if v is not None}
+    if update_data:
+        update_data['updated_at'] = datetime.now(timezone.utc)
+        await db.faqs.update_one(
+            {"id": faq_id},
+            {"$set": update_data}
+        )
+    
+    updated_faq = await db.faqs.find_one({"id": faq_id}, {"_id": 0})
+    
+    if isinstance(updated_faq.get('created_at'), str):
+        updated_faq['created_at'] = datetime.fromisoformat(updated_faq['created_at'])
+    if isinstance(updated_faq.get('updated_at'), str):
+        updated_faq['updated_at'] = datetime.fromisoformat(updated_faq['updated_at'])
+    
+    return FAQ(**updated_faq)
+
+@api_router.delete("/admin/faqs/{faq_id}")
+async def delete_faq(
+    faq_id: str,
+    current_user: dict = Depends(require_roles(['admin']))
+):
+    """Delete an FAQ (admin only)"""
+    result = await db.faqs.delete_one({"id": faq_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="FAQ not found")
+    
+    return {"message": "FAQ deleted successfully"}
 
 # ============ SMS ROUTES ============
 

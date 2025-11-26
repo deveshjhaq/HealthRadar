@@ -21,6 +21,9 @@ import AdminPanel from "@/pages/AdminPanel";
 import AppointmentDetails from "@/pages/AppointmentDetails";
 import ArticlesPage from "@/pages/ArticlesPage";
 import ServicesPage from "@/pages/ServicesPage";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import TermsConditions from "@/pages/TermsConditions";
+import RefundPolicy from "@/pages/RefundPolicy";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -144,6 +147,9 @@ function App() {
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/articles" element={<ArticlesPage />} />
               <Route path="/articles/:id" element={<ArticlesPage />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsConditions />} />
+              <Route path="/refund-policy" element={<RefundPolicy />} />
               <Route path="/provider/:id" element={<ProviderProfile />} />
               <Route path="/book/:providerId" element={user ? <BookingPage /> : <Navigate to="/auth/patient" />} />
               <Route path="/book-linked/:primaryProviderId" element={user ? <LinkedServiceBooking /> : <Navigate to="/auth/patient" />} />

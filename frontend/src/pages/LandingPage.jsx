@@ -8,6 +8,7 @@ import { AuthContext } from '@/App';
 import { Stethoscope, Heart, Brain, Baby, Users, Activity, Flower2, Shield, Star } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import LanguageSelector from '@/components/LanguageSelector';
+import FAQSection from '@/components/FAQSection';
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -356,18 +357,117 @@ const LandingPage = () => {
         </div>
       </section>
 
+      {/* FAQ Section */}
+      <section className="py-20 bg-white">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-xl text-gray-600">
+              Get answers to common questions about HealthRadar
+            </p>
+          </div>
+
+          <FAQSection />
+        </div>
+      </section>
+
       {/* Footer */}
       <footer className="bg-gray-900 text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                <Stethoscope className="w-6 h-6 text-white" />
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+            {/* Brand Section */}
+            <div className="col-span-1">
+              <div className="flex items-center space-x-2 mb-4">
+                <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                  <Stethoscope className="w-6 h-6 text-white" />
+                </div>
+                <span className="text-2xl font-bold">HealthRadar</span>
               </div>
-              <span className="text-2xl font-bold">HealthRadar</span>
+              <p className="text-gray-400 text-sm">
+                Your trusted healthcare companion for booking appointments, consultations, and managing your health.
+              </p>
             </div>
-            <div className="text-gray-400">
-              <p>&copy; 2025 HealthRadar. All rights reserved.</p>
+
+            {/* About Section */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">About</h3>
+              <ul className="space-y-2 text-gray-400 text-sm">
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">About Us</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Blog</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Careers</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Press</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Contact Us</a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Other Links */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Other Links</h3>
+              <ul className="space-y-2 text-gray-400 text-sm">
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Career</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Product</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Partner</a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Policies */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Policies</h3>
+              <ul className="space-y-2 text-gray-400 text-sm">
+                <li>
+                  <a href="/terms" className="hover:text-white transition-colors">Terms & Conditions</a>
+                </li>
+                <li>
+                  <a href="/privacy" className="hover:text-white transition-colors">Privacy Policy</a>
+                </li>
+                <li>
+                  <a href="/refund-policy" className="hover:text-white transition-colors">Refund & Cancellation Policy</a>
+                </li>
+                <li>
+                  <a href="#" className="hover:text-white transition-colors">Shipping Policy</a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom Footer */}
+          <div className="border-t border-gray-800 pt-8">
+            <div className="flex flex-col md:flex-row items-center justify-between">
+              <div className="text-gray-400 text-sm mb-4 md:mb-0">
+                <p>&copy; 2025 HealthRadar. All rights reserved.</p>
+              </div>
+              <div className="flex items-center space-x-6">
+                <a href="#" className="text-gray-400 hover:text-white transition-colors text-sm">
+                  Facebook
+                </a>
+                <a href="#" className="text-gray-400 hover:text-white transition-colors text-sm">
+                  Twitter
+                </a>
+                <a href="#" className="text-gray-400 hover:text-white transition-colors text-sm">
+                  Instagram
+                </a>
+                <a href="#" className="text-gray-400 hover:text-white transition-colors text-sm">
+                  LinkedIn
+                </a>
+              </div>
             </div>
           </div>
         </div>

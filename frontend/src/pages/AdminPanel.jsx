@@ -254,6 +254,7 @@ const AdminPanel = () => {
           <TabsList>
             <TabsTrigger value="approvals">Pending Approvals ({pendingApprovals.length})</TabsTrigger>
             <TabsTrigger value="articles">Pending Articles ({pendingArticles.length})</TabsTrigger>
+            <TabsTrigger value="faqs">FAQs Management</TabsTrigger>
             <TabsTrigger value="users">User Management</TabsTrigger>
             <TabsTrigger value="audit">Audit Logs</TabsTrigger>
           </TabsList>
