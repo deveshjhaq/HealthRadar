@@ -72,3 +72,4 @@ aiohttp==3.9.1
 hypothesis==6.98.3
 imagekitio==3.2.0
 appwrite==4.1.0
+httpx==0.27.0

@@ -15,12 +15,20 @@ import jwt
 import aiofiles
 import random
 
-# Import services (use package-absolute imports for reliable execution)
-from backend.services.payment_service import CashfreePaymentService
-from backend.services.sms_service import Fast2SMSService
-from backend.services.cloudinary_service import CloudinaryService
-from backend.services.imagekit_service import ImageKitService
-from backend.services.appwrite_service import AppwriteService
+# Import services (use relative imports for reliable execution)
+try:
+    from backend.services.payment_service import CashfreePaymentService
+    from backend.services.sms_service import Fast2SMSService
+    from backend.services.cloudinary_service import CloudinaryService
+    from backend.services.imagekit_service import ImageKitService
+    from backend.services.appwrite_service import AppwriteService
+except ModuleNotFoundError:
+    # Fallback to relative imports if running from backend directory
+    from services.payment_service import CashfreePaymentService
+    from services.sms_service import Fast2SMSService
+    from services.cloudinary_service import CloudinaryService
+    from services.imagekit_service import ImageKitService
+    from services.appwrite_service import AppwriteService
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')

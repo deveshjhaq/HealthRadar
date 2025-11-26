@@ -105,23 +105,9 @@ const APITestPage = () => {
     setMessage(`Uploaded ${files.length} file(s) successfully!`);
   };
 
-  const handleUploadError = (error) => {
-    setMessage(`Upload error: ${error}`);
-  };
-
   // Video Call Functions
   const startVideoCall = () => {
     setVideoCallActive(true);
-  };
-
-  const endVideoCall = () => {
-    setVideoCallActive(false);
-    setMessage('Video call ended');
-  };
-
-  const handleVideoError = (error) => {
-    setMessage(`Video call error: ${error.message}`);
-    setVideoCallActive(false);
   };
 
   // Prepare map markers
