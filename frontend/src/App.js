@@ -144,7 +144,7 @@ function App() {
     if (!user) return <Navigate to="/auth" />;
     
     if (user.role === 'admin') {
-      return <AdminPanel />;
+      return <Navigate to="/admin" />;
     } else if (user.role === 'hospital') {
       return <HospitalDashboard />;
     } else if (['doctor', 'dentist', 'lab', 'ultrasound', 'other_service'].includes(user.role)) {
