@@ -1689,7 +1689,7 @@ async def payment_webhook(request_data: dict):
                 provider = await db.providers.find_one({"id": appointment['provider_id']})
                 
                 if user and provider:
-                    sms_service.send_appointment_confirmation(
+                    await sms_service.send_appointment_confirmation(
                         user['phone'],
                         {
                             'date': appointment['appointment_date'],
@@ -1811,7 +1811,7 @@ async def send_otp(otp_request: OTPRequest):
     await db.otps.insert_one(otp_obj.model_dump())
     
     # Send SMS via Fast2SMS service (Requirement 15.1)
-    result = sms_service.send_otp(otp_request.phone, otp_code)
+    result = await sms_service.send_otp(otp_request.phone, otp_code)
     
     if result:
         return {"message": "OTP sent successfully", "success": True}
