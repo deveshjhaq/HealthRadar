@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AuthContext } from '@/App';
-import { Stethoscope, UserCircle, ArrowLeft } from 'lucide-react';
+import { Stethoscope, UserCircle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { t } from '@/translations/translations';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -25,6 +26,15 @@ const PatientAuth = () => {
     role: 'end_user'
   });
 
+  // OTP verification states
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [otpSuccess, setOtpSuccess] = useState('');
+
   const handleLogin = async (e) => {
     e.preventDefault();
     const success = await login(loginData.email, loginData.password);
@@ -33,8 +43,83 @@ const PatientAuth = () => {
     }
   };
 
+  const handleSendOtp = async () => {
+    if (!registerData.phone || registerData.phone.length < 10) {
+      setOtpError('Please enter a valid phone number');
+      return;
+    }
+
+    setSendingOtp(true);
+    setOtpError('');
+
+    try {
+      const response = await fetch('http://localhost:5000/api/sms/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: registerData.phone,
+          purpose: 'verification'
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setOtpSent(true);
+        setOtpSuccess('OTP sent successfully! Check your phone.');
+      } else {
+        setOtpError(data.detail || 'Failed to send OTP. Please try again.');
+      }
+    } catch (error) {
+      setOtpError('Error sending OTP. Please try again.');
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!otpCode || otpCode.length !== 6) {
+      setOtpError('Please enter a valid 6-digit OTP');
+      return;
+    }
+
+    setVerifyingOtp(true);
+    setOtpError('');
+
+    try {
+      const response = await fetch('http://localhost:5000/api/sms/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: registerData.phone,
+          code: otpCode,
+          purpose: 'verification'
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setOtpVerified(true);
+        setOtpSuccess('Phone number verified successfully!');
+      } else {
+        setOtpError(data.detail || 'Invalid OTP. Please try again.');
+      }
+    } catch (error) {
+      setOtpError('Error verifying OTP. Please try again.');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
   const handleRegister = async (e) => {
     e.preventDefault();
+
+    if (!otpVerified) {
+      setOtpError('Please verify your phone number with OTP first');
+      return;
+    }
+
     const success = await register(registerData);
     if (success) {
       navigate('/dashboard');
@@ -135,15 +220,91 @@ const PatientAuth = () => {
                   </div>
                   <div>
                     <Label htmlFor="patient-register-phone">{t('phone', language)}</Label>
-                    <Input
-                      id="patient-register-phone"
-                      type="tel"
-                      placeholder="+91 98765 43210"
-                      value={registerData.phone}
-                      onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
-                      required
-                      data-testid="patient-register-phone-input"
-                    />
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <Input
+                          id="patient-register-phone"
+                          type="tel"
+                          placeholder="9876543210"
+                          value={registerData.phone}
+                          onChange={(e) => {
+                            setRegisterData({ ...registerData, phone: e.target.value });
+                            setOtpSent(false);
+                            setOtpVerified(false);
+                            setOtpCode('');
+                            setOtpError('');
+                            setOtpSuccess('');
+                          }}
+                          required
+                          disabled={otpVerified}
+                          data-testid="patient-register-phone-input"
+                          className="flex-1"
+                        />
+                        {!otpVerified && (
+                          <Button
+                            type="button"
+                            onClick={handleSendOtp}
+                            disabled={sendingOtp || !registerData.phone}
+                            variant="outline"
+                          >
+                            {sendingOtp ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Sending...
+                              </>
+                            ) : otpSent ? (
+                              'Resend OTP'
+                            ) : (
+                              'Send OTP'
+                            )}
+                          </Button>
+                        )}
+                        {otpVerified && (
+                          <div className="flex items-center text-green-600">
+                            <CheckCircle2 className="w-5 h-5" />
+                          </div>
+                        )}
+                      </div>
+
+                      {otpSent && !otpVerified && (
+                        <div className="flex gap-2">
+                          <Input
+                            type="text"
+                            placeholder="Enter 6-digit OTP"
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value)}
+                            maxLength={6}
+                            className="flex-1"
+                          />
+                          <Button
+                            type="button"
+                            onClick={handleVerifyOtp}
+                            disabled={verifyingOtp || otpCode.length !== 6}
+                          >
+                            {verifyingOtp ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Verifying...
+                              </>
+                            ) : (
+                              'Verify'
+                            )}
+                          </Button>
+                        </div>
+                      )}
+
+                      {otpError && (
+                        <Alert variant="destructive" className="py-2">
+                          <AlertDescription className="text-sm">{otpError}</AlertDescription>
+                        </Alert>
+                      )}
+
+                      {otpSuccess && (
+                        <Alert className="py-2 bg-green-50 border-green-200">
+                          <AlertDescription className="text-sm text-green-800">{otpSuccess}</AlertDescription>
+                        </Alert>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <Label htmlFor="patient-register-password">{t('password', language)}</Label>
@@ -157,8 +318,13 @@ const PatientAuth = () => {
                       data-testid="patient-register-password-input"
                     />
                   </div>
-                  <Button type="submit" className="w-full" data-testid="patient-register-submit-btn">
-                    {t('createAccount', language)}
+                  <Button 
+                    type="submit" 
+                    className="w-full" 
+                    disabled={!otpVerified}
+                    data-testid="patient-register-submit-btn"
+                  >
+                    {otpVerified ? t('createAccount', language) : 'Verify Phone Number First'}
                   </Button>
                 </form>
               </TabsContent>
