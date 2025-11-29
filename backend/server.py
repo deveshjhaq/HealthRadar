@@ -1,8 +1,9 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Form, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from bson import ObjectId
 import os
 import logging
 from pathlib import Path
@@ -64,6 +65,16 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 
 # Create the main app
 app = FastAPI(title="HealthRadar API")
+
+# Add CORS middleware FIRST (before routes)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:8000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 api_router = APIRouter(prefix="/api")
 
 # ============ MODELS ============
@@ -94,6 +105,11 @@ class User(BaseModel):
     phone: str
     role: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    phone_verified: Optional[bool] = None
+    email_verified: Optional[bool] = None
+    gender: Optional[str] = None
+    blood_group: Optional[str] = None
+    suspended: Optional[bool] = None
 
 class UserCreate(BaseModel):
     email: EmailStr
@@ -579,6 +595,19 @@ class OTPVerify(BaseModel):
     code: str
     purpose: str = "verification"
 
+# User Profile Update Model
+class ProfileUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    gender: Optional[str] = None  # male, female, other, prefer_not_to_say
+    blood_group: Optional[str] = None
+    dob: Optional[str] = None  # YYYY-MM-DD
+    address: Optional[str] = None
+    emergency_contact: Optional[str] = None
+    aadhar_no: Optional[str] = None
+    other_info: Optional[str] = None
+
 # Coming Soon Service Model (Requirements 35.1, 35.4)
 class ComingSoonService(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -642,6 +671,80 @@ class FAQUpdate(BaseModel):
     category: Optional[str] = None
     order: Optional[int] = None
     is_active: Optional[bool] = None
+
+# ============ ADMIN MANAGEMENT MODELS (NEW) ============
+
+class AdminUserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+    phone: str
+    role: str = "end_user"  # Can be any valid role
+    phone_verified: Optional[bool] = False
+    email_verified: Optional[bool] = False
+
+class AdminUserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    role: Optional[str] = None
+    gender: Optional[str] = None
+    blood_group: Optional[str] = None
+    dob: Optional[str] = None
+    address: Optional[str] = None
+    emergency_contact: Optional[str] = None
+    aadhar_no: Optional[str] = None
+    other_info: Optional[str] = None
+    suspended: Optional[bool] = None
+    phone_verified: Optional[bool] = None
+    email_verified: Optional[bool] = None
+
+class AdminPasswordReset(BaseModel):
+    new_password: str
+
+class AdminSuspendUpdate(BaseModel):
+    suspended: bool
+
+class ProviderUpdate(BaseModel):
+    service_type: Optional[str] = None
+    name: Optional[str] = None
+    specialty: Optional[str] = None
+    experience_years: Optional[int] = None
+    fees: Optional[float] = None
+    location: Optional[str] = None
+    address: Optional[str] = None
+    description: Optional[str] = None
+    parent_hospital_id: Optional[str] = None
+    status: Optional[str] = None  # pending, approved, rejected
+    is_verified: Optional[bool] = None
+    rejection_reason: Optional[str] = None
+
+class AdminProviderCreate(BaseModel):
+    # Provider fields
+    service_type: str
+    name: str
+    specialty: Optional[str] = None
+    experience_years: Optional[int] = None
+    fees: Optional[float] = None
+    location: str
+    address: str
+    description: Optional[str] = None
+    parent_hospital_id: Optional[str] = None
+    # User association or creation
+    user_id: Optional[str] = None
+    user_email: Optional[EmailStr] = None
+    user_password: Optional[str] = None
+    user_phone: Optional[str] = None
+    user_role: Optional[str] = None  # doctor, dentist, lab, ultrasound, other_service
+
+class HospitalUpdate(BaseModel):
+    name: Optional[str] = None
+    location: Optional[str] = None
+    address: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[EmailStr] = None
+    description: Optional[str] = None
+    facilities: Optional[List[str]] = None
 
 # ============ HELPER FUNCTIONS ============
 
@@ -906,7 +1009,7 @@ async def handle_payment_success(order_id: str, transaction_details: dict = None
 # ============ AUTH ROUTES ============
 
 @api_router.post("/auth/register", response_model=TokenResponse)
-async def register(user_data: UserCreate):
+async def register(user_data: UserCreate, request: Request):
     # Check if user exists
     existing = await db.users.find_one({"email": user_data.email})
     if existing:
@@ -938,6 +1041,16 @@ async def register(user_data: UserCreate):
     
     await db.users.insert_one(doc)
     
+    # Create audit log for user registration
+    await log_audit(
+        user_id=user_obj.id,
+        action="user_registered",
+        details=f"New {user_obj.role} account created: {user_obj.email}",
+        resource_type="user",
+        resource_id=user_obj.id,
+        request=request
+    )
+    
     # Sync to Appwrite for real-time features
     await appwrite_sync.sync_user_to_appwrite({
         **doc,
@@ -950,12 +1063,22 @@ async def register(user_data: UserCreate):
     return TokenResponse(token=token, user=user_obj)
 
 @api_router.post("/auth/login", response_model=TokenResponse)
-async def login(credentials: UserLogin):
+async def login(credentials: UserLogin, request: Request):
     user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
     if not user or not verify_password(credentials.password, user['password']):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
     token = create_token(user['id'], user['email'], user['role'])
+    
+    # Create audit log for successful login
+    await log_audit(
+        user_id=user['id'],
+        action="user_login",
+        details=f"User logged in: {user['email']} ({user['role']})",
+        resource_type="user",
+        resource_id=user['id'],
+        request=request
+    )
     
     # Convert timestamp
     if isinstance(user['created_at'], str):
@@ -970,6 +1093,50 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     if isinstance(current_user['created_at'], str):
         current_user['created_at'] = datetime.fromisoformat(current_user['created_at'])
     return User(**current_user)
+
+# ============ PROFILE ROUTES ============
+
+@api_router.get("/profile")
+async def get_profile(current_user: dict = Depends(get_current_user)):
+    """Return the current user's profile with extended fields."""
+    user = await db.users.find_one({"id": current_user['id']}, {"_id": 0, "password": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+@api_router.patch("/profile")
+async def update_profile(update: ProfileUpdate, current_user: dict = Depends(get_current_user)):
+    """Update editable profile fields for the current user."""
+    data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if not data:
+        return {"message": "No changes"}
+
+    # Basic validations
+    if data.get('aadhar_no') and not str(data['aadhar_no']).isdigit():
+        raise HTTPException(status_code=400, detail="Aadhar number must be numeric")
+    if data.get('blood_group') and data['blood_group'] not in ['A+','A-','B+','B-','AB+','AB-','O+','O-']:
+        raise HTTPException(status_code=400, detail="Invalid blood group")
+    if data.get('gender') and data['gender'] not in ['male','female','other','prefer_not_to_say']:
+        raise HTTPException(status_code=400, detail="Invalid gender value")
+
+    data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
+    await db.users.update_one({"id": current_user['id']}, {"$set": data})
+
+    updated = await db.users.find_one({"id": current_user['id']}, {"_id": 0, "password": 0})
+
+    # Audit log
+    await db.audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": current_user['id'],
+        "action": "profile_updated",
+        "resource_type": "user",
+        "resource_id": current_user['id'],
+        "details": {k: True for k in data.keys() if k != 'updated_at'},
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    })
+
+    return updated
 
 @api_router.post("/auth/change-password")
 async def change_password(
@@ -1101,6 +1268,163 @@ async def search_providers(query: SearchQuery):
     
     return filtered_providers
 
+# ============ ADMIN PROVIDER MANAGEMENT ROUTES (NEW) ============
+
+@api_router.post("/admin/providers", response_model=Provider)
+async def admin_create_provider(data: AdminProviderCreate, current_user: dict = Depends(get_current_user)):
+    """Admin creates a provider either for an existing user (user_id) or by creating a new user inline."""
+    if current_user.get('role') != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    # Resolve user
+    user_id = data.user_id
+    created_new_user = False
+    if not user_id:
+        # Need fields to create new user
+        required = [data.user_email, data.user_password, data.user_phone]
+        if not all(required):
+            raise HTTPException(status_code=400, detail="Missing user creation fields (email, password, phone)")
+        # Validate role
+        provider_roles = [UserRole.DOCTOR, UserRole.DENTIST, UserRole.LAB, UserRole.ULTRASOUND, UserRole.OTHER_SERVICE]
+        if not data.user_role or data.user_role not in provider_roles:
+            raise HTTPException(status_code=400, detail="user_role must be a valid provider role")
+        # Unique checks
+        if await db.users.find_one({"email": data.user_email}):
+            raise HTTPException(status_code=400, detail="Email already exists")
+        if await db.users.find_one({"phone": data.user_phone}):
+            raise HTTPException(status_code=400, detail="Phone already exists")
+        # Create user
+        hashed_pw = hash_password(data.user_password)
+        user_id = str(uuid.uuid4())
+        user_doc = {
+            "id": user_id,
+            "email": data.user_email,
+            "name": data.name,
+            "phone": data.user_phone,
+            "password": hashed_pw,
+            "role": data.user_role,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "phone_verified": False
+        }
+        await db.users.insert_one(user_doc)
+        created_new_user = True
+        await log_audit(
+            user_id=current_user['id'],
+            action="admin_create_provider_user",
+            resource_type="user",
+            resource_id=user_id,
+            details={"email": data.user_email, "role": data.user_role}
+        )
+    else:
+        existing_user = await db.users.find_one({"id": user_id})
+        if not existing_user:
+            raise HTTPException(status_code=404, detail="Associated user not found")
+
+    # Optional hospital validation
+    if data.parent_hospital_id:
+        hospital = await db.hospitals.find_one({"id": data.parent_hospital_id})
+        if not hospital:
+            raise HTTPException(status_code=404, detail="Hospital not found")
+
+    allowed_service_types = [ServiceType.DOCTOR, ServiceType.DENTIST, ServiceType.LAB, ServiceType.ULTRASOUND, ServiceType.OTHER]
+    if data.service_type not in allowed_service_types:
+        raise HTTPException(status_code=400, detail="Invalid service_type")
+
+    provider_payload = {
+        "user_id": user_id,
+        "service_type": data.service_type,
+        "name": data.name,
+        "specialty": data.specialty,
+        "experience_years": data.experience_years,
+        "fees": data.fees,
+        "location": data.location,
+        "address": data.address,
+        "description": data.description,
+        "parent_hospital_id": data.parent_hospital_id,
+        "is_independent": data.parent_hospital_id is None,
+        "status": "pending",  # initial status
+        "is_verified": False,
+        "rating": 0.0,
+        "rejection_reason": None,
+        "id": str(uuid.uuid4()),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.providers.insert_one(provider_payload)
+
+    await log_audit(
+        user_id=current_user['id'],
+        action="admin_create_provider",
+        resource_type="provider",
+        resource_id=provider_payload['id'],
+        details={"service_type": data.service_type, "user_created": created_new_user}
+    )
+
+    # Return Provider model
+    provider_obj = Provider(**{k: v for k, v in provider_payload.items() if k != '_id'})
+    if isinstance(provider_obj.created_at, str):
+        provider_obj.created_at = datetime.fromisoformat(provider_obj.created_at)
+    return provider_obj
+
+@api_router.patch("/admin/providers/{provider_id}", response_model=Provider)
+async def admin_update_provider(provider_id: str, update: ProviderUpdate, current_user: dict = Depends(get_current_user)):
+    """Admin updates provider details and approval state."""
+    if current_user.get('role') != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    provider = await db.providers.find_one({"id": provider_id})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+
+    data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if not data:
+        return {"message": "No changes"}
+
+    # Validate service_type if provided
+    if data.get('service_type'):
+        allowed_service_types = [ServiceType.DOCTOR, ServiceType.DENTIST, ServiceType.LAB, ServiceType.ULTRASOUND, ServiceType.OTHER]
+        if data['service_type'] not in allowed_service_types:
+            raise HTTPException(status_code=400, detail="Invalid service_type")
+
+    # Validate status
+    if data.get('status') and data['status'] not in ['pending','approved','rejected']:
+        raise HTTPException(status_code=400, detail="Invalid status value")
+    if data.get('status') == 'rejected':
+        if not data.get('rejection_reason') or len(data.get('rejection_reason','').strip()) < 10:
+            raise HTTPException(status_code=400, detail="rejection_reason required (>=10 chars) when rejecting")
+    if data.get('status') == 'approved':
+        data['rejection_reason'] = None
+
+    # Validate hospital if changed
+    if 'parent_hospital_id' in data:
+        if data['parent_hospital_id']:
+            hospital = await db.hospitals.find_one({"id": data['parent_hospital_id']})
+            if not hospital:
+                raise HTTPException(status_code=404, detail="Hospital not found")
+            data['is_independent'] = False
+        else:
+            data['parent_hospital_id'] = None
+            data['is_independent'] = True
+
+    data['updated_at'] = datetime.now(timezone.utc).isoformat()
+
+    await db.providers.update_one({"id": provider_id}, {"$set": data})
+    updated = await db.providers.find_one({"id": provider_id}, {"_id": 0})
+
+    await log_audit(
+        user_id=current_user['id'],
+        action="admin_update_provider",
+        resource_type="provider",
+        resource_id=provider_id,
+        details={k: True for k in data.keys() if k != 'updated_at'}
+    )
+
+    if isinstance(updated.get('created_at'), str):
+        try:
+            updated['created_at'] = datetime.fromisoformat(updated['created_at'])
+        except Exception:
+            pass
+    return Provider(**updated)
+
 # ============ HOSPITAL ROUTES ============
 
 @api_router.post("/hospitals", response_model=Hospital)
@@ -1147,6 +1471,39 @@ async def get_hospital_providers(hospital_id: str):
             p['created_at'] = datetime.fromisoformat(p['created_at'])
     
     return providers
+
+@api_router.patch("/admin/hospitals/{hospital_id}")
+async def admin_update_hospital(hospital_id: str, update: HospitalUpdate, current_user: dict = Depends(get_current_user)):
+    """Admin updates hospital details including facilities."""
+    if current_user.get('role') != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    hospital = await db.hospitals.find_one({"id": hospital_id})
+    if not hospital:
+        raise HTTPException(status_code=404, detail="Hospital not found")
+
+    data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if not data:
+        return {"message": "No changes"}
+
+    data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    await db.hospitals.update_one({"id": hospital_id}, {"$set": data})
+    updated = await db.hospitals.find_one({"id": hospital_id}, {"_id": 0})
+
+    await log_audit(
+        user_id=current_user['id'],
+        action="admin_update_hospital",
+        resource_type="hospital",
+        resource_id=hospital_id,
+        details={k: True for k in data.keys() if k != 'updated_at'}
+    )
+
+    if isinstance(updated.get('created_at'), str):
+        try:
+            updated['created_at'] = datetime.fromisoformat(updated['created_at'])
+        except Exception:
+            pass
+    return updated
 
 # ============ SERVICE ROUTES ============
 
@@ -1224,15 +1581,34 @@ async def create_appointment(appt_data: AppointmentCreate, current_user: dict = 
     
     return appt_obj
 
-@api_router.get("/appointments/user", response_model=List[Appointment])
-async def get_user_appointments(current_user: dict = Depends(get_current_user)):
-    appointments = await db.appointments.find({"user_id": current_user['id']}, {"_id": 0}).to_list(1000)
+@api_router.get("/appointments/user")
+async def get_user_appointments(
+    current_user: dict = Depends(get_current_user),
+    upcoming: Optional[int] = None
+):
+    """Get user's appointments with optional filtering"""
+    query = {"user_id": current_user['id']}
+    
+    # If upcoming flag is set, filter for future appointments
+    if upcoming:
+        current_time = datetime.now(timezone.utc).isoformat()
+        query["appointment_date"] = {"$gte": current_time}
+        query["status"] = {"$nin": ["cancelled", "completed"]}
+    
+    appointments = await db.appointments.find(query, {"_id": 0}).sort("appointment_date", 1).to_list(1000)
     
     for a in appointments:
-        if isinstance(a['created_at'], str):
+        if isinstance(a.get('created_at'), str):
             a['created_at'] = datetime.fromisoformat(a['created_at'])
+        
+        # Enrich with provider details
+        if a.get('provider_id'):
+            provider = await db.providers.find_one({"id": a['provider_id']}, {"_id": 0})
+            if provider:
+                a['provider_name'] = provider.get('name', 'Unknown')
+                a['provider_specialty'] = provider.get('specialty', 'General')
     
-    return appointments
+    return {"appointments": appointments}
 
 @api_router.get("/appointments/provider/{provider_id}", response_model=List[Appointment])
 async def get_provider_appointments(provider_id: str, current_user: dict = Depends(get_current_user)):
@@ -1571,20 +1947,326 @@ async def get_all_users(current_user: dict = Depends(get_current_user)):
     
     return users
 
+@api_router.post("/admin/users", response_model=User)
+async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Depends(get_current_user)):
+    """Admin creates a new user of any valid role (bypasses OTP)."""
+    if current_user.get('role') != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    # Validate role
+    valid_roles = [
+        UserRole.END_USER, UserRole.DOCTOR, UserRole.DENTIST, UserRole.LAB,
+        UserRole.ULTRASOUND, UserRole.OTHER_SERVICE, UserRole.HOSPITAL,
+        UserRole.ADMIN, UserRole.EMPLOYEE
+    ]
+    if user_data.role not in valid_roles:
+        raise HTTPException(status_code=400, detail="Invalid role supplied")
+
+    # Unique checks
+    if await db.users.find_one({"email": user_data.email}):
+        raise HTTPException(status_code=400, detail="Email already exists")
+    if await db.users.find_one({"phone": user_data.phone}):
+        raise HTTPException(status_code=400, detail="Phone already exists")
+
+    hashed_pw = hash_password(user_data.password)
+    user_doc = {
+        "id": str(uuid.uuid4()),
+        "email": user_data.email,
+        "name": user_data.name,
+        "phone": user_data.phone,
+        "password": hashed_pw,
+        "role": user_data.role,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "phone_verified": bool(user_data.phone_verified),
+        "email_verified": bool(user_data.email_verified)
+    }
+    await db.users.insert_one(user_doc)
+
+    # Audit
+    await log_audit(
+        user_id=current_user['id'],
+        action="admin_create_user",
+        resource_type="user",
+        resource_id=user_doc['id'],
+        details={"email": user_data.email, "role": user_data.role}
+    )
+
+    # Return sanitized user
+    return User(**{k: v for k, v in user_doc.items() if k != 'password'})
+
+@api_router.patch("/admin/users/{user_id}")
+async def admin_update_user(user_id: str, update: AdminUserUpdate, current_user: dict = Depends(get_current_user)):
+    """Admin updates user basic/profile fields and suspension state."""
+    if current_user.get('role') != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if not data:
+        return {"message": "No changes"}
+
+    # Validations
+    if data.get('blood_group') and data['blood_group'] not in ['A+','A-','B+','B-','AB+','AB-','O+','O-']:
+        raise HTTPException(status_code=400, detail="Invalid blood group")
+    if data.get('gender') and data['gender'] not in ['male','female','other','prefer_not_to_say']:
+        raise HTTPException(status_code=400, detail="Invalid gender value")
+    if data.get('role'):
+        valid_roles = [
+            UserRole.END_USER, UserRole.DOCTOR, UserRole.DENTIST, UserRole.LAB,
+            UserRole.ULTRASOUND, UserRole.OTHER_SERVICE, UserRole.HOSPITAL,
+            UserRole.ADMIN, UserRole.EMPLOYEE
+        ]
+        if data['role'] not in valid_roles:
+            raise HTTPException(status_code=400, detail="Invalid role supplied")
+
+    if data.get('email') and data['email'] != user.get('email'):
+        if await db.users.find_one({"email": data['email']}):
+            raise HTTPException(status_code=400, detail="Email already exists")
+    if data.get('phone') and data['phone'] != user.get('phone'):
+        if await db.users.find_one({"phone": data['phone']}):
+            raise HTTPException(status_code=400, detail="Phone already exists")
+
+    data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    if 'phone_verified' in data:
+        data['phone_verified'] = bool(data['phone_verified'])
+    if 'email_verified' in data:
+        data['email_verified'] = bool(data['email_verified'])
+
+    await db.users.update_one({"id": user_id}, {"$set": data})
+    updated = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
+
+    await log_audit(
+        user_id=current_user['id'],
+        action="admin_update_user",
+        resource_type="user",
+        resource_id=user_id,
+        details={k: True for k in data.keys() if k != 'updated_at'}
+    )
+
+    return updated
+
+@api_router.get("/admin/users/{user_id}/analytics")
+async def get_user_analytics(user_id: str, current_user: dict = Depends(get_current_user)):
+    """Return user analytics for admin: last login, IP, activity, and service usage."""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    # Fetch user
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Fetch audit logs
+    logs = await db.audit_logs.find({"user_id": user_id}).sort("timestamp", -1).limit(500).to_list(500)
+    last_login = next((l for l in logs if l.get("action") == "user_login"), None)
+    last_activity = logs[0] if logs else None
+
+    # Active days
+    active_days = set()
+    for l in logs:
+        ts = l.get("timestamp")
+        if isinstance(ts, str):
+            try:
+                dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+                active_days.add(dt.date().isoformat())
+            except Exception:
+                continue
+
+    # Appointments usage and service mix
+    appts = await db.appointments.find({"user_id": user_id}, {"_id": 0, "provider_id": 1}).to_list(5000)
+    service_counts = {}
+    if appts:
+        provider_ids = list({a.get('provider_id') for a in appts if a.get('provider_id')})
+        providers = await db.providers.find({"id": {"$in": provider_ids}}, {"_id": 0, "id": 1, "service_type": 1}).to_list(len(provider_ids) or 1)
+        service_by_provider = {p['id']: p.get('service_type', 'other') for p in providers}
+        for a in appts:
+            st = service_by_provider.get(a.get('provider_id'), 'other')
+            service_counts[st] = service_counts.get(st, 0) + 1
+
+    top_services = sorted(
+        ({"service_type": k, "count": v} for k, v in service_counts.items()),
+        key=lambda x: x["count"], reverse=True
+    )
+
+    # Compose response
+    resp = {
+        "user": user,
+        "last_login_at": last_login.get("timestamp") if last_login else None,
+        "last_login_ip": last_login.get("ip_address") if last_login else None,
+        "last_login_device": last_login.get("device_info") if last_login else None,
+        "last_active_at": last_activity.get("timestamp") if last_activity else None,
+        "active_days_count": len(active_days),
+        "total_actions": len(logs),
+        "appointments_count": len(appts),
+        "services_used_top": top_services,
+    }
+
+    return resp
+
 @api_router.patch("/admin/users/{user_id}/suspend")
-async def suspend_user(user_id: str, current_user: dict = Depends(get_current_user)):
+async def suspend_user(user_id: str, body: AdminSuspendUpdate, current_user: dict = Depends(get_current_user)):
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    result = await db.users.update_one({"id": user_id}, {"$set": {"suspended": body.suspended}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    action = "admin_unsuspend_user" if not body.suspended else "admin_suspend_user"
+    await log_audit(user_id=current_user['id'], action=action, resource_type="user", resource_id=user_id, details={"suspended": body.suspended})
+    return {"message": f"User {'suspended' if body.suspended else 'unsuspended'} successfully"}
+
+@api_router.patch("/admin/users/{user_id}/password")
+async def admin_reset_password(user_id: str, payload: AdminPasswordReset, current_user: dict = Depends(get_current_user)):
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    hashed_pw = hash_password(payload.new_password)
+    await db.users.update_one({"id": user_id}, {"$set": {"password": hashed_pw}})
+    await log_audit(user_id=current_user['id'], action="admin_reset_password", resource_type="user", resource_id=user_id, details={})
+    return {"message": "Password reset successfully"}
+
+@api_router.get("/admin/appointments/chart-data")
+async def get_appointment_chart_data(current_user: dict = Depends(get_current_user)):
+    """Get monthly appointment data for charts"""
     if current_user['role'] != 'admin':
         raise HTTPException(status_code=403, detail="Admin access required")
     
-    result = await db.users.update_one(
-        {"id": user_id},
-        {"$set": {"suspended": True}}
-    )
+    try:
+        # Get all appointments
+        appointments = await db.appointments.find({}).to_list(None)
+        
+        # Initialize monthly data
+        months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        monthly_data = {month: {'appointments': 0, 'completed': 0} for month in months}
+        
+        for appointment in appointments:
+            # Parse appointment date
+            appt_date = appointment.get('date')
+            if isinstance(appt_date, str):
+                try:
+                    appt_datetime = datetime.fromisoformat(appt_date.replace('Z', '+00:00'))
+                except:
+                    continue
+            elif isinstance(appt_date, datetime):
+                appt_datetime = appt_date
+            else:
+                continue
+            
+            month_name = months[appt_datetime.month - 1]
+            monthly_data[month_name]['appointments'] += 1
+            
+            # Count completed appointments
+            if appointment.get('status') in ['completed', 'done']:
+                monthly_data[month_name]['completed'] += 1
+        
+        # Convert to list format
+        chart_data = [
+            {
+                'month': month,
+                'appointments': data['appointments'],
+                'completed': data['completed']
+            }
+            for month, data in monthly_data.items()
+        ]
+        
+        return chart_data
+    except Exception as e:
+        logging.error(f"Error fetching appointment chart data: {e}")
+        return []
+
+@api_router.get("/admin/staff/distribution")
+async def get_staff_distribution(current_user: dict = Depends(get_current_user)):
+    """Get staff distribution by role"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
     
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="User not found")
+    try:
+        # Count providers by role
+        doctors_count = await db.providers.count_documents({"role": "doctor"})
+        nurses_count = await db.users.count_documents({"role": "nurse"})
+        technicians_count = await db.users.count_documents({"role": "technician"})
+        admin_count = await db.users.count_documents({"role": "admin"})
+        
+        distribution = [
+            {"name": "Doctors", "value": doctors_count, "color": "#ef4444"},
+            {"name": "Nurses", "value": nurses_count, "color": "#3b82f6"},
+            {"name": "Technicians", "value": technicians_count, "color": "#10b981"},
+            {"name": "Admin Staff", "value": admin_count, "color": "#f59e0b"}
+        ]
+        
+        return distribution
+    except Exception as e:
+        logging.error(f"Error fetching staff distribution: {e}")
+        return []
+
+@api_router.get("/admin/doctors/available")
+async def get_available_doctors(current_user: dict = Depends(get_current_user)):
+    """Get list of available doctors"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
     
-    return {"message": "User suspended successfully"}
+    try:
+        # Get approved doctors/providers
+        doctors = await db.providers.find({
+            "role": {"$in": ["doctor", "dentist"]},
+            "approved": True
+        }).limit(10).to_list(10)
+        
+        available_doctors = []
+        for doc in doctors:
+            available_doctors.append({
+                "id": doc.get('id'),
+                "name": doc.get('name', 'Unknown'),
+                "fullName": doc.get('fullName', doc.get('name', 'Unknown')),
+                "specialty": doc.get('specialty', doc.get('role', 'General')),
+                "role": doc.get('role', 'doctor'),
+                "availableTime": "09:00 - 17:00"  # Default time, can be made dynamic
+            })
+        
+        return available_doctors
+    except Exception as e:
+        logging.error(f"Error fetching available doctors: {e}")
+        return []
+
+@api_router.get("/admin/appointments/recent")
+async def get_recent_appointments(current_user: dict = Depends(get_current_user)):
+    """Get recent appointments"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    try:
+        # Get recent appointments with patient and provider details
+        appointments = await db.appointments.find({}).sort("created_at", -1).limit(10).to_list(10)
+        
+        recent_appointments = []
+        for appt in appointments:
+            # Get patient details
+            patient = await db.users.find_one({"id": appt.get('user_id')})
+            # Get provider details
+            provider = await db.providers.find_one({"id": appt.get('provider_id')})
+            
+            if patient and provider:
+                recent_appointments.append({
+                    "id": appt.get('id'),
+                    "patientName": patient.get('name', 'Unknown Patient'),
+                    "gender": patient.get('gender', 'Unknown'),
+                    "date": appt.get('date', ''),
+                    "time": appt.get('time', ''),
+                    "doctor": provider.get('name', 'Unknown Doctor'),
+                    "specialty": provider.get('specialty', provider.get('role', 'General')),
+                    "status": appt.get('status', 'pending').upper()
+                })
+        
+        return recent_appointments
+    except Exception as e:
+        logging.error(f"Error fetching recent appointments: {e}")
+        return []
 
 # ============ PAYMENT ROUTES ============
 
@@ -1837,7 +2519,7 @@ async def verify_otp(otp_verify: OTPVerify):
     
     # Check expiry
     otp_record = OTP(**stored_otp)
-    if datetime.now(timezone.utc) > otp_record.expires_at:
+    if datetime.now(timezone.utc).replace(tzinfo=None) > otp_record.expires_at.replace(tzinfo=None):
         raise HTTPException(status_code=400, detail="OTP expired")
     
     # Mark OTP as verified
@@ -4170,27 +4852,27 @@ async def delete_appwrite_user(user_id: str):
 async def geocode_location(address: str):
     """Convert address to coordinates using Google Maps API"""
     try:
-        import aiohttp
+        import httpx
         
         api_key = os.getenv('GOOGLE_MAPS_API_KEY', 'AIzaSyB04_I8Ods-rQBXR-gx0HdLTq5xVGCp4WY')
         url = f"https://maps.googleapis.com/maps/api/geocode/json?address={address}&key={api_key}"
         
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url) as response:
-                data = await response.json()
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url)
+            data = response.json()
+            
+            if data.get('status') == 'OK' and len(data.get('results', [])) > 0:
+                result = data['results'][0]
+                location = result['geometry']['location']
                 
-                if data['status'] == 'OK' and len(data['results']) > 0:
-                    result = data['results'][0]
-                    location = result['geometry']['location']
-                    
-                    return {
-                        "success": True,
-                        "latitude": location['lat'],
-                        "longitude": location['lng'],
-                        "formatted_address": result['formatted_address']
-                    }
-                else:
-                    raise HTTPException(status_code=404, detail="Location not found")
+                return {
+                    "success": True,
+                    "latitude": location['lat'],
+                    "longitude": location['lng'],
+                    "formatted_address": result['formatted_address']
+                }
+            else:
+                raise HTTPException(status_code=404, detail="Location not found")
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Geocoding failed: {str(e)}")
@@ -4199,25 +4881,25 @@ async def geocode_location(address: str):
 async def reverse_geocode_location(lat: float, lng: float):
     """Convert coordinates to address using Google Maps API"""
     try:
-        import aiohttp
+        import httpx
         
         api_key = os.getenv('GOOGLE_MAPS_API_KEY', 'AIzaSyB04_I8Ods-rQBXR-gx0HdLTq5xVGCp4WY')
         url = f"https://maps.googleapis.com/maps/api/geocode/json?latlng={lat},{lng}&key={api_key}"
         
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url) as response:
-                data = await response.json()
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url)
+            data = response.json()
+            
+            if data.get('status') == 'OK' and len(data.get('results', [])) > 0:
+                result = data['results'][0]
                 
-                if data['status'] == 'OK' and len(data['results']) > 0:
-                    result = data['results'][0]
-                    
-                    return {
-                        "success": True,
-                        "address": result['formatted_address'],
-                        "components": result.get('address_components', [])
-                    }
-                else:
-                    raise HTTPException(status_code=404, detail="Address not found")
+                return {
+                    "success": True,
+                    "address": result['formatted_address'],
+                    "components": result.get('address_components', [])
+                }
+            else:
+                raise HTTPException(status_code=404, detail="Address not found")
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Reverse geocoding failed: {str(e)}")
@@ -4312,6 +4994,891 @@ async def create_video_room(appointment_id: str = Form(...)):
         raise HTTPException(status_code=500, detail=f"Room creation failed: {str(e)}")
 
 # ============================================================
+# ADDITIONAL ADMIN ENDPOINTS
+# ============================================================
+
+@api_router.get("/admin/appointments")
+async def get_all_appointments_admin(current_user: dict = Depends(get_current_user)):
+    """Get all appointments for admin dashboard"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    try:
+        appointments = await db.appointments.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+        
+        # Enrich with user and provider details
+        for appt in appointments:
+            if isinstance(appt.get('created_at'), str):
+                appt['created_at'] = datetime.fromisoformat(appt['created_at'])
+            
+            # Get patient info
+            user = await db.users.find_one({"id": appt.get('user_id')}, {"_id": 0, "password": 0})
+            if user:
+                appt['patient_name'] = user.get('name')
+                appt['patient_email'] = user.get('email')
+            
+            # Get provider info
+            provider = await db.providers.find_one({"id": appt.get('provider_id')}, {"_id": 0})
+            if provider:
+                appt['provider_name'] = provider.get('name')
+                appt['provider_specialty'] = provider.get('specialty')
+        
+        return appointments
+    except Exception as e:
+        logging.error(f"Error fetching admin appointments: {e}")
+        return []
+
+@api_router.get("/admin/hospitals")
+async def get_all_hospitals_admin(current_user: dict = Depends(get_current_user)):
+    """Get all hospitals for admin"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    try:
+        hospitals = await db.hospitals.find({}, {"_id": 0}).to_list(1000)
+        
+        for h in hospitals:
+            if isinstance(h.get('created_at'), str):
+                h['created_at'] = datetime.fromisoformat(h['created_at'])
+            
+            # Count providers in this hospital
+            provider_count = await db.providers.count_documents({"parent_hospital_id": h['id']})
+            h['provider_count'] = provider_count
+        
+        return hospitals
+    except Exception as e:
+        logging.error(f"Error fetching hospitals: {e}")
+        return []
+
+@api_router.patch("/admin/hospitals/{hospital_id}/verify")
+async def verify_hospital(hospital_id: str, current_user: dict = Depends(get_current_user)):
+    """Verify/approve hospital"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    result = await db.hospitals.update_one(
+        {"id": hospital_id},
+        {"$set": {"verified": True}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Hospital not found")
+    
+    return {"message": "Hospital verified successfully"}
+
+@api_router.patch("/admin/hospitals/{hospital_id}/unverify")
+async def unverify_hospital(hospital_id: str, current_user: dict = Depends(get_current_user)):
+    """Revoke hospital verification"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    result = await db.hospitals.update_one({"id": hospital_id}, {"$set": {"verified": False}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Hospital not found")
+    await log_audit(user_id=current_user['id'], action="admin_unverify_hospital", resource_type="hospital", resource_id=hospital_id, details={})
+    return {"message": "Hospital unverified successfully"}
+
+@api_router.get("/admin/analytics/overview")
+async def get_analytics_overview(current_user: dict = Depends(get_current_user)):
+    """Get analytics overview data"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    try:
+        # User growth over time
+        users = await db.users.find({}, {"_id": 0, "created_at": 1}).to_list(10000)
+        user_growth = {}
+        for user in users:
+            created = user.get('created_at')
+            if isinstance(created, str):
+                month = created[:7]  # YYYY-MM
+                user_growth[month] = user_growth.get(month, 0) + 1
+        
+        # Appointment trends
+        appointments = await db.appointments.find({}, {"_id": 0, "created_at": 1, "status": 1}).to_list(10000)
+        appt_by_status = {}
+        for appt in appointments:
+            status = appt.get('status', 'unknown')
+            appt_by_status[status] = appt_by_status.get(status, 0) + 1
+        
+        # Revenue data (from payments)
+        payments = await db.payments.find({"status": "completed"}, {"_id": 0, "amount": 1}).to_list(10000)
+        total_revenue = sum(p.get('amount', 0) for p in payments)
+        
+        return {
+            "user_growth": user_growth,
+            "appointment_by_status": appt_by_status,
+            "total_revenue": total_revenue,
+            "total_payments": len(payments)
+        }
+    except Exception as e:
+        logging.error(f"Error fetching analytics: {e}")
+        return {}
+
+@api_router.get("/admin/refunds")
+async def get_all_refunds(current_user: dict = Depends(get_current_user)):
+    """Get all refund requests"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    try:
+        refunds = await db.refunds.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+        
+        # Enrich with user and appointment details
+        for refund in refunds:
+            if isinstance(refund.get('created_at'), str):
+                refund['created_at'] = datetime.fromisoformat(refund['created_at'])
+            
+            # Get appointment
+            appt = await db.appointments.find_one({"id": refund.get('appointment_id')}, {"_id": 0})
+            if appt:
+                refund['appointment_date'] = appt.get('appointment_date')
+                
+                # Get patient
+                user = await db.users.find_one({"id": appt.get('user_id')}, {"_id": 0, "password": 0})
+                if user:
+                    refund['patient_name'] = user.get('name')
+        
+        return refunds
+    except Exception as e:
+        logging.error(f"Error fetching refunds: {e}")
+        return []
+
+@api_router.patch("/admin/refunds/{refund_id}/approve")
+async def approve_refund(refund_id: str, current_user: dict = Depends(get_current_user)):
+    """Approve refund request"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    result = await db.refunds.update_one(
+        {"id": refund_id},
+        {"$set": {
+            "status": "approved",
+            "approved_by": current_user['id'],
+            "processed_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Refund not found")
+    
+    return {"message": "Refund approved successfully"}
+
+@api_router.patch("/admin/refunds/{refund_id}/reject")
+async def reject_refund(refund_id: str, reason: str, current_user: dict = Depends(get_current_user)):
+    """Reject refund request"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    result = await db.refunds.update_one(
+        {"id": refund_id},
+        {"$set": {
+            "status": "rejected",
+            "approved_by": current_user['id'],
+            "rejection_reason": reason,
+            "processed_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Refund not found")
+    
+    return {"message": "Refund rejected"}
+
+# ============================================================
+# SUPPORT TICKETS ENDPOINTS
+# ============================================================
+
+@api_router.get("/admin/support-tickets")
+async def get_support_tickets(current_user: dict = Depends(get_current_user)):
+    """Get all support tickets (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    tickets = []
+    async for ticket in db.support_tickets.find().sort("created_at", -1):
+        # Get user details
+        user = await db.users.find_one({"id": ticket.get('user_id')})
+        ticket['user_name'] = user.get('name', 'Unknown') if user else 'Unknown'
+        ticket['user_email'] = user.get('email', 'Unknown') if user else 'Unknown'
+        ticket['_id'] = str(ticket['_id'])
+        tickets.append(ticket)
+    
+    return {"tickets": tickets}
+
+@api_router.get("/admin/support-tickets/{ticket_id}")
+async def get_support_ticket(ticket_id: str, current_user: dict = Depends(get_current_user)):
+    """Get single support ticket details"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    ticket = await db.support_tickets.find_one({"id": ticket_id})
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    # Get user details
+    user = await db.users.find_one({"id": ticket.get('user_id')})
+    ticket['user_name'] = user.get('name', 'Unknown') if user else 'Unknown'
+    ticket['user_email'] = user.get('email', 'Unknown') if user else 'Unknown'
+    ticket['_id'] = str(ticket['_id'])
+    
+    return {"ticket": ticket}
+
+@api_router.patch("/admin/support-tickets/{ticket_id}/status")
+async def update_ticket_status(
+    ticket_id: str,
+    status: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Update support ticket status"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    valid_statuses = ['open', 'in_progress', 'resolved', 'closed']
+    if status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    result = await db.support_tickets.update_one(
+        {"id": ticket_id},
+        {"$set": {
+            "status": status,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    return {"message": f"Ticket status updated to {status}"}
+
+@api_router.patch("/admin/support-tickets/{ticket_id}/priority")
+async def update_ticket_priority(
+    ticket_id: str,
+    priority: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Update support ticket priority"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    valid_priorities = ['low', 'medium', 'high']
+    if priority not in valid_priorities:
+        raise HTTPException(status_code=400, detail=f"Invalid priority. Must be one of: {valid_priorities}")
+    
+    result = await db.support_tickets.update_one(
+        {"id": ticket_id},
+        {"$set": {
+            "priority": priority,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    return {"message": f"Ticket priority updated to {priority}"}
+
+@api_router.patch("/admin/support-tickets/{ticket_id}/assign")
+async def assign_ticket(
+    ticket_id: str,
+    assigned_to: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Assign ticket to admin"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    result = await db.support_tickets.update_one(
+        {"id": ticket_id},
+        {"$set": {
+            "assigned_to": assigned_to,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    return {"message": "Ticket assigned successfully"}
+
+@api_router.post("/admin/support-tickets/{ticket_id}/reply")
+async def add_ticket_reply(
+    ticket_id: str,
+    message: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Add reply to support ticket"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    reply = {
+        "message": message,
+        "is_admin": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    result = await db.support_tickets.update_one(
+        {"id": ticket_id},
+        {
+            "$push": {"replies": reply},
+            "$set": {
+                "status": "in_progress",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    return {"message": "Reply added successfully"}
+
+@api_router.post("/support-tickets")
+async def create_support_ticket(
+    subject: str,
+    description: str,
+    category: str,
+    priority: str = "medium",
+    current_user: dict = Depends(get_current_user)
+):
+    """Create new support ticket (User)"""
+    valid_categories = ['technical', 'billing', 'appointment', 'account', 'other']
+    valid_priorities = ['low', 'medium', 'high']
+    
+    if category not in valid_categories:
+        raise HTTPException(status_code=400, detail=f"Invalid category. Must be one of: {valid_categories}")
+    
+    if priority not in valid_priorities:
+        raise HTTPException(status_code=400, detail=f"Invalid priority. Must be one of: {valid_priorities}")
+    
+    # Generate ticket number
+    ticket_count = await db.support_tickets.count_documents({})
+    ticket_number = f"TKT{ticket_count + 1:05d}"
+    
+    ticket = {
+        "id": str(ObjectId()),
+        "ticket_number": ticket_number,
+        "user_id": current_user['id'],
+        "subject": subject,
+        "description": description,
+        "category": category,
+        "priority": priority,
+        "status": "open",
+        "assigned_to": None,
+        "replies": [],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.support_tickets.insert_one(ticket)
+    
+    return {
+        "message": "Support ticket created successfully",
+        "ticket_id": ticket['id'],
+        "ticket_number": ticket_number
+    }
+
+@api_router.get("/support-tickets/my")
+async def get_my_tickets(current_user: dict = Depends(get_current_user)):
+    """Get current user's support tickets"""
+    tickets = []
+    async for ticket in db.support_tickets.find({"user_id": current_user['id']}).sort("created_at", -1):
+        ticket['_id'] = str(ticket['_id'])
+        tickets.append(ticket)
+    
+    return {"tickets": tickets}
+
+# ============================================================
+# BANNERS & OFFERS ENDPOINTS
+# ============================================================
+
+@api_router.get("/banners/active")
+async def get_active_banners():
+    """Get all active banners"""
+    current_date = datetime.now(timezone.utc).isoformat()
+    banners = []
+    
+    async for banner in db.banners.find({
+        "status": "active",
+        "active_from": {"$lte": current_date},
+        "active_to": {"$gte": current_date}
+    }).sort("created_at", -1):
+        banner['_id'] = str(banner['_id'])
+        banners.append(banner)
+    
+    return {"banners": banners}
+
+@api_router.post("/admin/banners")
+async def create_banner(
+    title: str,
+    description: str,
+    image_url: str,
+    redirect_type: str,
+    redirect_id: str,
+    active_from: str,
+    active_to: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create new banner (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    banner = {
+        "id": str(ObjectId()),
+        "title": title,
+        "description": description,
+        "image_url": image_url,
+        "redirect_type": redirect_type,
+        "redirect_id": redirect_id,
+        "active_from": active_from,
+        "active_to": active_to,
+        "status": "active",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.banners.insert_one(banner)
+    return {"message": "Banner created successfully", "banner_id": banner['id']}
+
+# ============================================================
+# FAMILY MEMBERS ENDPOINTS
+# ============================================================
+
+@api_router.get("/family-members")
+async def get_family_members(current_user: dict = Depends(get_current_user)):
+    """Get user's family members"""
+    members = []
+    async for member in db.family_members.find({"user_id": current_user['id']}):
+        member['_id'] = str(member['_id'])
+        members.append(member)
+    
+    return {"members": members}
+
+@api_router.post("/family-members")
+async def add_family_member(
+    name: str,
+    relation: str,
+    age: int,
+    gender: str,
+    phone: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Add family member"""
+    member = {
+        "id": str(ObjectId()),
+        "user_id": current_user['id'],
+        "name": name,
+        "relation": relation,
+        "age": age,
+        "gender": gender,
+        "phone": phone,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.family_members.insert_one(member)
+    return {"message": "Family member added successfully", "member_id": member['id']}
+
+@api_router.put("/family-members/{member_id}")
+async def update_family_member(
+    member_id: str,
+    name: str,
+    relation: str,
+    age: int,
+    gender: str,
+    phone: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Update family member"""
+    result = await db.family_members.update_one(
+        {"id": member_id, "user_id": current_user['id']},
+        {"$set": {
+            "name": name,
+            "relation": relation,
+            "age": age,
+            "gender": gender,
+            "phone": phone,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Family member not found")
+    
+    return {"message": "Family member updated successfully"}
+
+@api_router.delete("/family-members/{member_id}")
+async def delete_family_member(member_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete family member"""
+    result = await db.family_members.delete_one({"id": member_id, "user_id": current_user['id']})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Family member not found")
+    
+    return {"message": "Family member deleted successfully"}
+
+# ============================================================
+# HEALTH ALARMS ENDPOINTS
+# ============================================================
+
+@api_router.get("/health-alarms")
+async def get_health_alarms(current_user: dict = Depends(get_current_user)):
+    """Get user's health alarms"""
+    alarms = []
+    async for alarm in db.health_alarms.find({"user_id": current_user['id']}).sort("time", 1):
+        alarm['_id'] = str(alarm['_id'])
+        alarms.append(alarm)
+    
+    return {"alarms": alarms}
+
+@api_router.get("/health-alarms/today")
+async def get_today_alarms(current_user: dict = Depends(get_current_user)):
+    """Get today's health alarms"""
+    today = datetime.now(timezone.utc).date().isoformat()
+    alarms = []
+    
+    async for alarm in db.health_alarms.find({
+        "user_id": current_user['id'],
+        "is_active": True,
+        "$or": [
+            {"repeat": "daily"},
+            {"reminder_for": today}
+        ]
+    }).sort("time", 1):
+        alarm['_id'] = str(alarm['_id'])
+        alarms.append(alarm)
+    
+    return {"alarms": alarms}
+
+@api_router.post("/health-alarms")
+async def create_health_alarm(
+    title: str,
+    alarm_type: str,
+    time: str,
+    repeat: str,
+    reminder_for: str = None,
+    notes: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create health alarm"""
+    alarm = {
+        "id": str(ObjectId()),
+        "user_id": current_user['id'],
+        "title": title,
+        "alarm_type": alarm_type,
+        "time": time,
+        "repeat": repeat,
+        "reminder_for": reminder_for,
+        "notes": notes,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.health_alarms.insert_one(alarm)
+    return {"message": "Health alarm created successfully", "alarm_id": alarm['id']}
+
+@api_router.delete("/health-alarms/{alarm_id}")
+async def delete_health_alarm(alarm_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete health alarm"""
+    result = await db.health_alarms.delete_one({"id": alarm_id, "user_id": current_user['id']})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Alarm not found")
+    
+    return {"message": "Alarm deleted successfully"}
+
+@api_router.patch("/health-alarms/{alarm_id}/toggle")
+async def toggle_health_alarm(alarm_id: str, current_user: dict = Depends(get_current_user)):
+    """Toggle alarm on/off"""
+    alarm = await db.health_alarms.find_one({"id": alarm_id, "user_id": current_user['id']})
+    
+    if not alarm:
+        raise HTTPException(status_code=404, detail="Alarm not found")
+    
+    new_status = not alarm.get('is_active', True)
+    await db.health_alarms.update_one(
+        {"id": alarm_id},
+        {"$set": {"is_active": new_status}}
+    )
+    
+    return {"message": f"Alarm {'activated' if new_status else 'deactivated'}", "is_active": new_status}
+
+# ============================================================
+# DISEASE ALERTS ENDPOINTS
+# ============================================================
+
+@api_router.get("/disease-alerts")
+async def get_disease_alerts(city: str = "India"):
+    """Get disease alerts for a city"""
+    alerts = []
+    
+    async for alert in db.disease_alerts.find({
+        "$or": [
+            {"location": {"$regex": city, "$options": "i"}},
+            {"location": "All India"}
+        ],
+        "is_active": True
+    }).sort("severity_order", -1):
+        alert['_id'] = str(alert['_id'])
+        alerts.append(alert)
+    
+    return {"alerts": alerts}
+
+@api_router.post("/admin/disease-alerts")
+async def create_disease_alert(
+    title: str,
+    description: str,
+    severity: str,
+    location: str,
+    prevention_tips: str,
+    source: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create disease alert (Admin only)"""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    severity_order = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+    
+    alert = {
+        "id": str(ObjectId()),
+        "title": title,
+        "description": description,
+        "severity": severity,
+        "severity_order": severity_order.get(severity, 1),
+        "location": location,
+        "prevention_tips": prevention_tips,
+        "source": source,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.disease_alerts.insert_one(alert)
+    return {"message": "Disease alert created successfully", "alert_id": alert['id']}
+
+# ============================================================
+# BLOOD BANK ENDPOINTS
+# ============================================================
+
+@api_router.get("/blood-banks")
+async def get_blood_banks(city: str = None, blood_group: str = None):
+    """Search blood banks"""
+    query = {}
+    if city:
+        query["city"] = {"$regex": city, "$options": "i"}
+    if blood_group:
+        query["available_blood_groups"] = blood_group
+    
+    blood_banks = []
+    async for bank in db.blood_banks.find(query):
+        bank['_id'] = str(bank['_id'])
+        blood_banks.append(bank)
+    
+    return {"blood_banks": blood_banks}
+
+@api_router.post("/blood-requests")
+async def create_blood_request(
+    blood_group: str,
+    units: int,
+    required_by: str,
+    hospital_name: str,
+    city: str,
+    contact_number: str,
+    urgency: str,
+    notes: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create blood request"""
+    request = {
+        "id": str(ObjectId()),
+        "user_id": current_user['id'],
+        "user_name": current_user['name'],
+        "blood_group": blood_group,
+        "units": units,
+        "required_by": required_by,
+        "hospital_name": hospital_name,
+        "city": city,
+        "contact_number": contact_number,
+        "urgency": urgency,
+        "notes": notes,
+        "status": "active",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.blood_requests.insert_one(request)
+    return {"message": "Blood request created successfully", "request_id": request['id']}
+
+@api_router.get("/blood-requests")
+async def get_blood_requests(city: str = None, blood_group: str = None):
+    """Get active blood requests"""
+    query = {"status": "active"}
+    if city:
+        query["city"] = {"$regex": city, "$options": "i"}
+    if blood_group:
+        query["blood_group"] = blood_group
+    
+    requests = []
+    async for req in db.blood_requests.find(query).sort("created_at", -1):
+        req['_id'] = str(req['_id'])
+        requests.append(req)
+    
+    return {"requests": requests}
+
+@api_router.post("/blood-donors")
+async def register_blood_donor(
+    blood_group: str,
+    last_donation_date: str = None,
+    city: str = None,
+    contact_number: str = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Register as blood donor"""
+    donor = {
+        "id": str(ObjectId()),
+        "user_id": current_user['id'],
+        "name": current_user['name'],
+        "blood_group": blood_group,
+        "last_donation_date": last_donation_date,
+        "city": city,
+        "contact_number": contact_number,
+        "is_available": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.blood_donors.insert_one(donor)
+    return {"message": "Registered as blood donor successfully", "donor_id": donor['id']}
+
+# ============================================================
+# MEDICINES ENDPOINTS
+# ============================================================
+
+@api_router.get("/medicines/search")
+async def search_medicines(query: str):
+    """Search medicines"""
+    medicines = []
+    async for medicine in db.medicines.find({
+        "$or": [
+            {"name": {"$regex": query, "$options": "i"}},
+            {"generic_name": {"$regex": query, "$options": "i"}}
+        ]
+    }).limit(20):
+        medicine['_id'] = str(medicine['_id'])
+        medicines.append(medicine)
+    
+    return {"medicines": medicines}
+
+@api_router.post("/medicine-orders")
+async def create_medicine_order(
+    medicines: list,
+    delivery_address: str,
+    contact_number: str,
+    prescription_id: str = None,
+    create_alarm: bool = False,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create medicine order"""
+    order = {
+        "id": str(ObjectId()),
+        "user_id": current_user['id'],
+        "medicines": medicines,
+        "delivery_address": delivery_address,
+        "contact_number": contact_number,
+        "prescription_id": prescription_id,
+        "status": "pending",
+        "total_amount": sum(item.get('price', 0) * item.get('quantity', 1) for item in medicines),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.medicine_orders.insert_one(order)
+    
+    # Create health alarms if requested
+    if create_alarm:
+        for medicine in medicines:
+            if medicine.get('frequency'):
+                alarm = {
+                    "id": str(ObjectId()),
+                    "user_id": current_user['id'],
+                    "title": f"Take {medicine['name']}",
+                    "alarm_type": "medicine",
+                    "time": medicine.get('time', '09:00'),
+                    "repeat": "daily",
+                    "notes": medicine.get('dosage'),
+                    "is_active": True,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.health_alarms.insert_one(alarm)
+    
+    return {"message": "Medicine order placed successfully", "order_id": order['id']}
+
+@api_router.get("/medicine-orders/my")
+async def get_my_medicine_orders(current_user: dict = Depends(get_current_user)):
+    """Get user's medicine orders"""
+    orders = []
+    async for order in db.medicine_orders.find({"user_id": current_user['id']}).sort("created_at", -1):
+        order['_id'] = str(order['_id'])
+        orders.append(order)
+    
+    return {"orders": orders}
+
+# ============================================================
+# REPORTS & FITNESS ENDPOINTS
+# ============================================================
+
+@api_router.get("/reports/pending")
+async def get_pending_reports(current_user: dict = Depends(get_current_user)):
+    """Get pending lab reports"""
+    reports = []
+    async for report in db.lab_reports.find({
+        "user_id": current_user['id'],
+        "status": "pending"
+    }).sort("created_at", -1):
+        report['_id'] = str(report['_id'])
+        reports.append(report)
+    
+    return {"reports": reports}
+
+@api_router.get("/fitness/current-goal")
+async def get_current_fitness_goal(current_user: dict = Depends(get_current_user)):
+    """Get user's current fitness goal"""
+    goal = await db.fitness_goals.find_one({
+        "user_id": current_user['id'],
+        "is_active": True
+    })
+    
+    if goal:
+        goal['_id'] = str(goal['_id'])
+        return {"goal": goal}
+    
+    return {"goal": None}
+
+@api_router.post("/fitness/goals")
+async def create_fitness_goal(
+    title: str,
+    goal_type: str,
+    target_value: float,
+    current_value: float,
+    unit: str,
+    deadline: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create fitness goal"""
+    progress = (current_value / target_value * 100) if target_value > 0 else 0
+    
+    goal = {
+        "id": str(ObjectId()),
+        "user_id": current_user['id'],
+        "title": title,
+        "goal_type": goal_type,
+        "target_value": target_value,
+        "current_value": current_value,
+        "unit": unit,
+        "deadline": deadline,
+        "progress": progress,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.fitness_goals.insert_one(goal)
+    return {"message": "Fitness goal created successfully", "goal_id": goal['id']}
+
+# ============================================================
 # NOTIFICATION ENDPOINTS
 # ============================================================
 
@@ -4357,14 +5924,6 @@ async def send_appointment_reminder(
 
 # Include router
 app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -4412,7 +5971,7 @@ async def shutdown_db_client():
 # Run the FastAPI app with Uvicorn when executed directly
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.environ.get("PORT", "5000"))
+    port = int(os.environ.get("PORT", "8000"))
     host = os.environ.get("HOST", "0.0.0.0")
     uvicorn.run(
         "server:app",
@@ -4420,3 +5979,4 @@ if __name__ == "__main__":
         port=port,
         reload=False
     )
+

@@ -81,12 +81,19 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 
 ### For Administrators
 - **User Management**: View and manage all users across the platform
+- **User Analytics**: Click on any user to view detailed insights including:
+  - Last Login timestamp with IP address tracking
+  - Last Active time for monitoring user engagement
+  - Active Days count showing user lifetime activity
+  - Device Information captured from user-agent headers
+  - Total Actions performed by the user
+  - Top Services Used with appointment counts per service type
 - **Statistics Dashboard**: System-wide statistics including user counts, appointments, and revenue
 - **User Suspension**: Suspend or activate user accounts for policy violations
-- **Platform Monitoring**: Monitor platform activity and performance metrics
+- **Platform Monitoring**: Monitor platform activity and performance metrics with real-time audit logs
 - **Provider Approval System**: Review and approve/reject provider registrations with KYC verification
 - **Document Verification**: Verify provider KYC documents (degrees, licenses, IDs)
-- **Audit Logs**: Complete audit trail of all system activities with user tracking
+- **Audit Logs**: Complete audit trail of all system activities with user tracking, IP addresses, and device info
 - **Pending Approvals**: Dashboard for managing pending provider verification requests
 - **Offers Management**: Oversee platform-wide promotional offers and coupons
 - **Banner Management**: Create and manage promotional banners for the platform
@@ -95,6 +102,11 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Coming Soon Management**: Manage upcoming services and view user interest notifications
 - **Role-Based Dashboards**: Specialized dashboards for patients, providers, hospitals, and admins
 - **KYC Document Verification**: Review and approve provider identity and credential documents
+- **Hospitals Management**: View all hospitals with provider counts, verify hospital credentials
+- **Appointments Management**: View and monitor all appointments across the platform with filters
+- **Analytics Dashboard**: View user growth trends, appointment distribution, revenue analytics with charts
+- **FAQs Management**: Create, edit, and manage frequently asked questions with categories
+- **Support Tickets System**: Manage customer support tickets with status, priority, and reply management
 
 ## 📋 System Architecture
 
@@ -399,6 +411,31 @@ The application will be available at:
 ### Admin & Analytics
 - `GET /api/admin/stats` - Get platform statistics
 - `GET /api/audit-logs` - Get audit logs
+- `GET /api/admin/users` - List all users with complete profile data
+- `GET /api/admin/users/{user_id}/analytics` - Get detailed user analytics including:
+  - Last login timestamp and IP address
+  - Last active timestamp for engagement tracking
+  - Active days count (lifetime activity)
+  - Device information from user-agent
+  - Total actions performed
+  - Top services used with appointment counts per service type
+- `GET /api/admin/hospitals` - List all hospitals with provider counts
+- `PATCH /api/admin/hospitals/{hospital_id}/verify` - Verify hospital credentials
+- `GET /api/admin/appointments` - Get all appointments with enriched data
+- `GET /api/admin/analytics/overview` - Get analytics (user growth, appointments, revenue)
+- `GET /api/admin/refunds` - Get all refund requests
+- `PATCH /api/admin/refunds/{refund_id}/approve` - Approve refund
+- `PATCH /api/admin/refunds/{refund_id}/reject` - Reject refund with reason
+- `GET /api/admin/support-tickets` - Get all support tickets
+- `GET /api/admin/support-tickets/{ticket_id}` - Get single ticket details
+- `PATCH /api/admin/support-tickets/{ticket_id}/status` - Update ticket status
+- `PATCH /api/admin/support-tickets/{ticket_id}/priority` - Update ticket priority
+- `PATCH /api/admin/support-tickets/{ticket_id}/assign` - Assign ticket to admin
+- `POST /api/admin/support-tickets/{ticket_id}/reply` - Add admin reply to ticket
+
+### Support Tickets (User)
+- `POST /api/support-tickets` - Create new support ticket
+- `GET /api/support-tickets/my` - Get user's support tickets
 
 ## 📚 API Documentation
 
@@ -409,7 +446,7 @@ See the comprehensive API documentation in the [API Endpoints Overview](#-api-en
 ```
 HealthRadar/
 ├── backend/
-│   ├── server.py              # Main FastAPI application (3700+ lines)
+│   ├── server.py              # Main FastAPI application (4700+ lines)
 │   ├── requirements.txt       # Python dependencies
 │   ├── api_integrations.py    # OTP, Cloudinary, Maps, ZegoCloud integrations
 │   ├── services/
@@ -428,7 +465,7 @@ HealthRadar/
 │   │   └── index.html         # HTML template
 │   ├── src/
 │   │   ├── App.js             # Main React component
-│   │   ├── pages/             # Page components (17 pages)
+│   │   ├── pages/             # Page components (25+ pages)
 │   │   │   ├── LandingPage.jsx
 │   │   │   ├── AuthPage.jsx
 │   │   │   ├── PatientAuth.jsx
@@ -445,7 +482,20 @@ HealthRadar/
 │   │   │   ├── LinkedServiceBooking.jsx
 │   │   │   ├── ArticlesPage.jsx
 │   │   │   ├── ServicesPage.jsx
-│   │   │   └── APITestPage.jsx
+│   │   │   ├── APITestPage.jsx
+│   │   │   └── admin/         # Admin pages
+│   │   │       ├── AdminLayout.jsx
+│   │   │       ├── AdminDashboard.jsx
+│   │   │       ├── ProvidersPending.jsx
+│   │   │       ├── UsersManagement.jsx
+│   │   │       ├── HospitalsManagement.jsx
+│   │   │       ├── AppointmentsManagement.jsx
+│   │   │       ├── AnalyticsPage.jsx
+│   │   │       ├── FAQsManagement.jsx
+│   │   │       ├── SupportTickets.jsx
+│   │   │       ├── FinanceRefunds.jsx
+│   │   │       ├── ContentManagement.jsx
+│   │   │       └── SettingsPage.jsx
 │   │   ├── components/        # Reusable components (16 components)
 │   │   │   ├── VideoCall.jsx
 │   │   │   ├── AppointmentChat.jsx
@@ -465,7 +515,8 @@ HealthRadar/
 │   │   │   ├── AppwriteStorage.jsx
 │   │   │   └── ui/            # Radix UI components
 │   │   ├── contexts/          # React contexts
-│   │   │   └── LanguageContext.js
+│   │   │   ├── LanguageContext.js
+│   │   │   └── ThemeContext.js
 │   │   ├── hooks/             # Custom React hooks
 │   │   │   └── use-toast.js
 │   │   ├── translations/      # i18n translations
@@ -517,12 +568,13 @@ HealthRadar/
 ## 💡 Technical Features
 
 ### Core Capabilities
-- **100+ API Endpoints**: Comprehensive REST API covering all healthcare operations
+- **120+ API Endpoints**: Comprehensive REST API covering all healthcare operations
 - **Role-Based Dashboards**: Specialized views for 4 different user types
 - **Property-Based Testing**: 35+ test files with Hypothesis for system invariants
 - **Real-time Notifications**: SMS, in-app, and email notification systems
 - **Multi-Provider Architecture**: Support for 7 different healthcare provider types
 - **Comprehensive Audit Trail**: All sensitive operations logged with user attribution
+- **Admin Panel Features**: Complete management system for hospitals, appointments, analytics, FAQs, and support tickets
 
 ### Communication & Notifications
 - **SMS Integration**: OTP verification, appointment confirmations, and reminders via Fast2SMS
@@ -570,8 +622,16 @@ HealthRadar/
 - **Multi-User Support**: Support for one-on-one consultations
 
 ### Administrative Features
-- **Audit Logs**: Complete activity tracking with user and action details
-- **User Management**: Suspend/activate users and view all platform users
+- **Audit Logs**: Complete activity tracking with user and action details, IP addresses, and device info
+- **User Management**: Suspend/activate users and view all platform users with detailed analytics
+- **User Insights Modal**: Click on any user to view:
+  - Last login timestamp with formatted date/time
+  - Last login IP address for security monitoring
+  - Last active timestamp for engagement tracking
+  - Active days count showing lifetime activity
+  - Device information extracted from user-agent headers
+  - Total actions performed across the platform
+  - Top services used with appointment counts per service type
 - **Provider Approval**: Review and verify provider KYC documents with approval/rejection workflow
 - **Platform Statistics**: Dashboard with key metrics and analytics across all user types
 - **Banner Management**: Promotional banners for platform homepage
@@ -580,6 +640,7 @@ HealthRadar/
 - **Coming Soon Service Management**: Manage upcoming services and track user interest
 - **Permission Middleware**: Fine-grained access control with role and resource validation
 - **Employee Access Control**: Restrict employee access to operational tasks only
+- **Real-time Tracking**: IP address and device capture on login/registration for security audit
 
 ### Internationalization
 - **Multi-language Support**: Built-in i18n with translation files

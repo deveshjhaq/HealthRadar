@@ -25,35 +25,23 @@ import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsConditions from "@/pages/TermsConditions";
 import RefundPolicy from "@/pages/RefundPolicy";
 import AdminLayout from "@/pages/admin/AdminLayout";
+import AdminDashboard from "@/pages/admin/AdminDashboard";
 import ProvidersPending from "@/pages/admin/ProvidersPending";
 import UsersManagement from "@/pages/admin/UsersManagement";
 import FinanceRefunds from "@/pages/admin/FinanceRefunds";
 import ContentManagement from "@/pages/admin/ContentManagement";
+import SettingsPage from "@/pages/admin/SettingsPage";
+import HospitalsManagement from "@/pages/admin/HospitalsManagement";
+import AppointmentsManagement from "@/pages/admin/AppointmentsManagement";
+import AnalyticsPage from "@/pages/admin/AnalyticsPage";
+import FAQsManagement from "@/pages/admin/FAQsManagement";
+import SupportTickets from "@/pages/admin/SupportTickets";
+import PatientDashboard from "@/pages/PatientDashboard";
+import HealthAlarmsPage from "@/pages/HealthAlarmsPage";
+import BloodBankPage from "@/pages/BloodBankPage";
+import ProfilePage from "@/pages/ProfilePage";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-
-const AdminDashboard = () => (
-  <div>
-    <h2 className="text-2xl font-semibold mb-4">Admin Dashboard</h2>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div className="bg-white border rounded p-4">
-        <p className="font-semibold">Total Revenue</p>
-        <p className="text-gray-600">See Financials section</p>
-      </div>
-      <div className="bg-white border rounded p-4">
-        <p className="font-semibold">Pending Approvals</p>
-        <p className="text-gray-600">Check Provider Verification</p>
-      </div>
-      <div className="bg-white border rounded p-4">
-        <p className="font-semibold">Active Users</p>
-        <p className="text-gray-600">Users Management</p>
-      </div>
-      <div className="bg-white border rounded p-4">
-        <p className="font-semibold">Recent Activity</p>
-        <p className="text-gray-600">Audit Logs</p>
-      </div>
-    </div>
-  </div>
-);
+import { ThemeProvider } from "@/contexts/ThemeContext";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BACKEND_URL}/api`;
@@ -149,6 +137,8 @@ function App() {
       return <HospitalDashboard />;
     } else if (['doctor', 'dentist', 'lab', 'ultrasound', 'other_service'].includes(user.role)) {
       return <ProviderDashboard />;
+    } else if (user.role === 'end_user') {
+      return <PatientDashboard />;
     } else {
       return <Dashboard />;
     }
@@ -163,11 +153,12 @@ function App() {
   }
 
   return (
-    <LanguageProvider>
-      <AuthContext.Provider value={{ user, login, register, logout }}>
-        <div className="App">
-          <BrowserRouter>
-            <Routes>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthContext.Provider value={{ user, login, register, logout }}>
+          <div className="App">
+            <BrowserRouter>
+              <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/auth/patient" element={<PatientAuth />} />
@@ -180,13 +171,24 @@ function App() {
                 <Route index element={<AdminDashboard />} />
                 <Route path="providers/pending" element={<ProvidersPending />} />
                 <Route path="users" element={<UsersManagement />} />
+                <Route path="hospitals" element={<HospitalsManagement />} />
+                <Route path="appointments" element={<AppointmentsManagement />} />
                 <Route path="finance/refunds" element={<FinanceRefunds />} />
                 <Route path="content" element={<ContentManagement />} />
+                <Route path="analytics" element={<AnalyticsPage />} />
+                {/* Backward compatibility alias */}
+                <Route path="support" element={<Navigate to="support-tickets" replace />} />
+                <Route path="faqs" element={<FAQsManagement />} />
+                <Route path="support-tickets" element={<SupportTickets />} />
+                <Route path="settings" element={<SettingsPage />} />
               </Route>
               <Route path="/articles/:id" element={<ArticlesPage />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsConditions />} />
               <Route path="/refund-policy" element={<RefundPolicy />} />
+              <Route path="/health-alarms" element={user ? <HealthAlarmsPage /> : <Navigate to="/auth/patient" />} />
+              <Route path="/blood-bank" element={<BloodBankPage />} />
+              <Route path="/profile" element={user ? <ProfilePage /> : <Navigate to="/auth/patient" />} />
               <Route path="/provider/:id" element={<ProviderProfile />} />
               <Route path="/book/:providerId" element={user ? <BookingPage /> : <Navigate to="/auth/patient" />} />
               <Route path="/book-linked/:primaryProviderId" element={user ? <LinkedServiceBooking /> : <Navigate to="/auth/patient" />} />
@@ -198,6 +200,7 @@ function App() {
         </div>
       </AuthContext.Provider>
     </LanguageProvider>
+    </ThemeProvider>
   );
 }
 

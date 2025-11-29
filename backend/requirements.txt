@@ -65,10 +65,9 @@ typer==0.20.0
 typing-inspection==0.4.2
 typing_extensions==4.15.0
 tzdata==2025.2
-urllib3==2.5.0
+urllib3==1.26.18
 uvicorn==0.25.0
 watchfiles==1.1.1
-aiohttp==3.9.1
 hypothesis==6.98.3
 imagekitio==3.2.0
 appwrite==4.1.0

@@ -1,6 +1,10 @@
 import React, { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, UserCheck, Building2, DollarSign, FileText, Settings, LogOut, Key, User } from "lucide-react";
+import { 
+  LayoutDashboard, Users, UserCheck, Building2, DollarSign, FileText, 
+  Settings, LogOut, Key, User, Bell, Shield, Database, BarChart3, 
+  Calendar, MessageSquare, HelpCircle 
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,8 +17,12 @@ const navItems = [
   { path: "/admin/users", label: "User Management", icon: Users },
   { path: "/admin/providers/pending", label: "Provider Verification", icon: UserCheck },
   { path: "/admin/hospitals", label: "Hospitals", icon: Building2 },
+  { path: "/admin/appointments", label: "Appointments", icon: Calendar },
   { path: "/admin/finance/refunds", label: "Financials", icon: DollarSign },
   { path: "/admin/content", label: "Content Management", icon: FileText },
+  { path: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+  { path: "/admin/support-tickets", label: "Support Tickets", icon: MessageSquare },
+  { path: "/admin/faqs", label: "FAQs Management", icon: HelpCircle },
   { path: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -71,6 +79,20 @@ export default function AdminLayout() {
       <div className="flex flex-1">
         {/* Sidebar */}
         <aside className="w-64 bg-gradient-to-b from-gray-900 to-gray-800 text-white flex flex-col shadow-2xl">
+          {/* Sidebar Header with Logo */}
+          <div className="p-6 border-b border-gray-700">
+            <div className="flex items-center space-x-3">
+              <img 
+                src="/logo.png" 
+                alt="HealthRadar Logo" 
+                className="w-10 h-10 rounded-lg object-contain bg-white p-1"
+              />
+              <div>
+                <h1 className="text-xl font-bold">HealthRadar</h1>
+                <p className="text-xs text-gray-400">Admin Panel</p>
+              </div>
+            </div>
+          </div>
           <div className="px-6 py-6">
             <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-transparent">
               HealthRadar

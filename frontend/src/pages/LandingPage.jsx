@@ -64,9 +64,11 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/')}>
-              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                <Stethoscope className="w-6 h-6 text-white" />
-              </div>
+              <img 
+                src="/logo.png" 
+                alt="HealthRadar Logo" 
+                className="w-10 h-10 rounded-lg object-contain"
+              />
               <span className="text-2xl font-bold text-gray-900">HealthRadar</span>
             </div>
             <div className="flex items-center space-x-4">
