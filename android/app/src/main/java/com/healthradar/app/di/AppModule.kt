@@ -15,6 +15,7 @@ import com.healthradar.app.data.service.FCMTokenManager
 import com.healthradar.app.data.service.TokenRefreshService
 import com.healthradar.app.domain.repository.*
 import com.healthradar.app.data.security.SecurityManager
+import com.healthradar.app.util.BiometricAuthHelper
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
