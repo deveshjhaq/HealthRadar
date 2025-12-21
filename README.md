@@ -19,6 +19,11 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **🔐 Role-Based Access Control**: Comprehensive permission system with employee role support
 - **🏥 Hospital Integration**: Internal provider management and staff approval workflows
 - **📝 Content Management**: Article creation and approval system for healthcare content
+- **🔄 Appwrite Integration**: Hybrid MongoDB + Appwrite architecture for real-time features
+- **👨‍👩‍👧‍👦 Family Management**: Add and manage family members for appointments
+- **🚨 Disease Alerts**: Location-based disease outbreak notifications
+- **🩸 Blood Bank Integration**: Blood bank search and donor registration system
+- **📱 Native Android App**: Modern Android app with MVVM architecture and Jetpack Compose
 
 ## 🌟 Key Features
 
@@ -42,6 +47,12 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Coming Soon Services**: Express interest in upcoming healthcare services with notification system
 - **Health Articles**: Browse and read educational health articles published by providers
 - **Article Search**: Filter articles by category and search by keywords
+- **Family Members Management**: Add and manage family members with profile details (name, relation, age, gender, phone)
+- **Disease Alerts**: Location-based disease outbreak alerts with severity levels (critical, high, medium, low)
+- **Blood Bank Finder**: Search blood banks by city and blood group availability
+- **Blood Donor Registration**: Register as a blood donor with contact details and availability
+- **Blood Request System**: Create urgent blood requests with hospital details and required units
+- **Appwrite Real-time Sync**: Real-time data synchronization for appointments and notifications
 
 ### For Healthcare Providers (Doctors, Dentists, Labs, Ultrasound Centers)
 - **Provider Profiles**: Create detailed profiles with specialty, experience, fees, and location
@@ -110,11 +121,12 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 
 ## 📋 System Architecture
 
-### Backend (FastAPI + MongoDB)
+### Backend (FastAPI + MongoDB + Appwrite)
 - **Framework**: FastAPI (Python)
-- **Database**: MongoDB with Motor (async driver)
+- **Primary Database**: MongoDB with Motor (async driver)
+- **Real-time & Storage**: Appwrite (hybrid architecture for real-time features)
 - **Authentication**: JWT tokens with bcrypt password hashing (72-hour expiration)
-- **File Storage**: Local storage + Cloudinary integration
+- **File Storage**: Local storage + Cloudinary integration + Appwrite storage
 - **Payment Gateway**: Cashfree (supports both sandbox and production modes)
 - **SMS Service**: Fast2SMS (OTP, confirmations, reminders)
 - **Video Conferencing**: Jitsi Meet + ZegoCloud integration
@@ -125,6 +137,7 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Testing**: Pytest with property-based testing using Hypothesis
 - **Permission System**: Role-based access control with middleware
 - **Audit Trail**: Comprehensive logging of all sensitive operations
+- **Data Sync**: Automatic MongoDB ↔ Appwrite synchronization for real-time features
 
 ### Frontend (React)
 - **Framework**: React 19
@@ -143,6 +156,8 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 - **Video**: Jitsi Meet and ZegoCloud for video consultations
 - **File Upload**: Cloudinary integration for media management
 - **Content Management**: Rich article publishing and management interface
+- **Real-time Features**: Appwrite SDK for real-time updates and storage
+- **Components**: 20+ reusable components including Appwrite integrations
 
 ## 🚀 Getting Started
 
@@ -159,6 +174,13 @@ HealthRadar is a comprehensive healthcare management platform that connects pati
 # Database Configuration
 MONGO_URL=mongodb://localhost:27017
 DB_NAME=healthradar
+
+# Appwrite Configuration (Real-time & Storage)
+APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1
+APPWRITE_PROJECT_ID=your_project_id
+APPWRITE_API_KEY=your_api_key
+APPWRITE_DATABASE_ID=healthradar-db
+APPWRITE_ENABLED=true
 
 # JWT Configuration
 JWT_SECRET=your_jwt_secret_key_here
@@ -204,11 +226,17 @@ ZEGOCLOUD_SERVER_SECRET=your_zegocloud_server_secret
 # Backend API URL
 REACT_APP_API_URL=http://localhost:8000/api
 
-# Optional: Enable visual editing tools (development only)
-REACT_APP_ENABLE_VISUAL_EDITS=false
-
 # Backend base URL
 REACT_APP_BACKEND_URL=http://localhost:8000
+
+# Appwrite Configuration
+REACT_APP_APPWRITE_ENDPOINT=https://sgp.cloud.appwrite.io/v1
+REACT_APP_APPWRITE_PROJECT_ID=your_project_id
+REACT_APP_APPWRITE_DATABASE_ID=healthradar-db
+REACT_APP_APPWRITE_STORAGE_BUCKET_ID=your_bucket_id
+
+# Optional: Enable visual editing tools (development only)
+REACT_APP_ENABLE_VISUAL_EDITS=false
 ```
 
 ### Installation
@@ -437,6 +465,30 @@ The application will be available at:
 - `POST /api/support-tickets` - Create new support ticket
 - `GET /api/support-tickets/my` - Get user's support tickets
 
+### Family Members Management
+- `GET /api/family-members` - Get user's family members
+- `POST /api/family-members` - Add new family member
+- `PUT /api/family-members/{member_id}` - Update family member
+- `DELETE /api/family-members/{member_id}` - Delete family member
+
+### Disease Alerts
+- `GET /api/disease-alerts` - Get disease alerts by city
+- `POST /api/admin/disease-alerts` - Create disease alert (admin only)
+
+### Blood Bank Services
+- `GET /api/blood-banks` - Search blood banks by city and blood group
+- `POST /api/blood-donors` - Register as blood donor
+- `GET /api/blood-requests` - Get active blood requests
+- `POST /api/blood-requests` - Create blood request
+
+### Appwrite Integration
+- `POST /api/appwrite/database/{collection_id}/documents` - Create Appwrite document
+- `GET /api/appwrite/database/{collection_id}/documents/{document_id}` - Get Appwrite document
+- `PUT /api/appwrite/database/{collection_id}/documents/{document_id}` - Update Appwrite document
+- `DELETE /api/appwrite/database/{collection_id}/documents/{document_id}` - Delete Appwrite document
+- `POST /api/appwrite/storage/files` - Upload file to Appwrite storage
+- `GET /api/appwrite/storage/files/{file_id}` - Get file from Appwrite storage
+
 ## 📚 API Documentation
 
 See the comprehensive API documentation in the [API Endpoints Overview](#-api-endpoints-overview) section above or access the interactive API docs at http://localhost:8000/docs when running the backend server.
@@ -446,13 +498,16 @@ See the comprehensive API documentation in the [API Endpoints Overview](#-api-en
 ```
 HealthRadar/
 ├── backend/
-│   ├── server.py              # Main FastAPI application (4700+ lines)
+│   ├── server.py              # Main FastAPI application (5700+ lines)
 │   ├── requirements.txt       # Python dependencies
 │   ├── api_integrations.py    # OTP, Cloudinary, Maps, ZegoCloud integrations
 │   ├── services/
-│   │   ├── payment_service.py # Cashfree payment integration
-│   │   ├── sms_service.py     # Fast2SMS integration
-│   │   └── cloudinary_service.py # Cloudinary file storage
+│   │   ├── payment_service.py       # Cashfree payment integration
+│   │   ├── sms_service.py           # Fast2SMS integration
+│   │   ├── cloudinary_service.py    # Cloudinary file storage
+│   │   ├── imagekit_service.py      # ImageKit integration
+│   │   ├── appwrite_service.py      # Appwrite API integration
+│   │   └── appwrite_sync_service.py # MongoDB ↔ Appwrite sync
 │   ├── routes/
 │   │   └── medical_records.py # Medical records routes (modular)
 │   └── uploads/               # Local file storage
@@ -470,6 +525,7 @@ HealthRadar/
 │   │   │   ├── AuthPage.jsx
 │   │   │   ├── PatientAuth.jsx
 │   │   │   ├── BusinessAuth.jsx
+│   │   │   ├── PatientDashboard.jsx
 │   │   │   ├── Dashboard.jsx
 │   │   │   ├── ProviderDashboard.jsx
 │   │   │   ├── HospitalDashboard.jsx
@@ -482,6 +538,8 @@ HealthRadar/
 │   │   │   ├── LinkedServiceBooking.jsx
 │   │   │   ├── ArticlesPage.jsx
 │   │   │   ├── ServicesPage.jsx
+│   │   │   ├── BloodBankPage.jsx
+│   │   │   ├── HealthAlarmsPage.jsx
 │   │   │   ├── APITestPage.jsx
 │   │   │   └── admin/         # Admin pages
 │   │   │       ├── AdminLayout.jsx
@@ -496,7 +554,7 @@ HealthRadar/
 │   │   │       ├── FinanceRefunds.jsx
 │   │   │       ├── ContentManagement.jsx
 │   │   │       └── SettingsPage.jsx
-│   │   ├── components/        # Reusable components (16 components)
+│   │   ├── components/        # Reusable components (20+ components)
 │   │   │   ├── VideoCall.jsx
 │   │   │   ├── AppointmentChat.jsx
 │   │   │   ├── ProviderChats.jsx
@@ -511,8 +569,12 @@ HealthRadar/
 │   │   │   ├── ComingSoonModal.jsx
 │   │   │   ├── LinkedServicesSelector.jsx
 │   │   │   ├── ServiceCard.jsx
+│   │   │   ├── FamilyMembers.jsx
+│   │   │   ├── DiseaseAlerts.jsx
 │   │   │   ├── AppwriteDatabase.jsx
 │   │   │   ├── AppwriteStorage.jsx
+│   │   │   ├── BannerSlider.jsx
+│   │   │   ├── FAQSection.jsx
 │   │   │   └── ui/            # Radix UI components
 │   │   ├── contexts/          # React contexts
 │   │   │   ├── LanguageContext.js
@@ -528,6 +590,19 @@ HealthRadar/
 │   ├── package.json           # Node.js dependencies
 │   ├── tailwind.config.js     # Tailwind CSS configuration
 │   └── craco.config.js        # CRACO configuration
+├── android/                   # Native Android Application
+│   ├── app/
+│   │   ├── src/
+│   │   │   └── main/
+│   │   │       ├── data/      # Data layer (Room, Retrofit)
+│   │   │       ├── domain/    # Domain layer (Use cases)
+│   │   │       ├── presentation/ # UI layer (Compose)
+│   │   │       └── di/        # Dependency injection
+│   │   ├── build.gradle.kts
+│   │   └── google-services.json
+│   ├── build.gradle.kts
+│   ├── settings.gradle.kts
+│   └── README.md
 ├── tests/                     # Comprehensive test suite (35+ test files)
 │   ├── test_role_based_access_control.py
 │   ├── test_dashboard_integration.py
@@ -540,6 +615,7 @@ HealthRadar/
 ├── backend_test.py            # Backend API tests
 ├── README.md                  # This file
 ├── DEPLOYMENT.md              # Deployment guide
+├── MONGODB_APPWRITE_INTEGRATION.md  # Hybrid architecture docs
 ├── ROLE_BASED_ACCESS_CONTROL_IMPLEMENTATION.md
 ├── DASHBOARD_IMPLEMENTATION_SUMMARY.md
 ├── COMPLETE_API_INTEGRATION_SUMMARY.md
@@ -568,13 +644,15 @@ HealthRadar/
 ## 💡 Technical Features
 
 ### Core Capabilities
-- **120+ API Endpoints**: Comprehensive REST API covering all healthcare operations
+- **130+ API Endpoints**: Comprehensive REST API covering all healthcare operations
 - **Role-Based Dashboards**: Specialized views for 4 different user types
 - **Property-Based Testing**: 35+ test files with Hypothesis for system invariants
 - **Real-time Notifications**: SMS, in-app, and email notification systems
 - **Multi-Provider Architecture**: Support for 7 different healthcare provider types
 - **Comprehensive Audit Trail**: All sensitive operations logged with user attribution
 - **Admin Panel Features**: Complete management system for hospitals, appointments, analytics, FAQs, and support tickets
+- **Hybrid Database Architecture**: MongoDB (primary) + Appwrite (real-time) for optimal performance
+- **Native Mobile App**: Android app with MVVM architecture and Jetpack Compose
 
 ### Communication & Notifications
 - **SMS Integration**: OTP verification, appointment confirmations, and reminders via Fast2SMS
@@ -582,6 +660,7 @@ HealthRadar/
 - **Chat System**: Secure messaging within appointment context with message history
 - **Email Notifications**: Appointment and system email notifications
 - **Service Interest Notifications**: Alert users when coming soon services become available
+- **Disease Alert System**: Location-based outbreak notifications with severity levels
 
 ### Payment & Financial
 - **Payment Gateway**: Cashfree integration with both sandbox and production support
@@ -593,6 +672,7 @@ HealthRadar/
 ### Document & Media Management
 - **File Upload**: Support for images (JPG, PNG, WEBP) and documents (PDF, DOC)
 - **Cloudinary Integration**: Cloud storage for media files with automatic optimization
+- **Appwrite Storage**: Real-time file storage with access control
 - **Local Storage**: Built-in local file storage system as fallback
 - **Medical Records**: Digital health records with sharing capabilities and access control
 - **KYC Documents**: Support for degrees, licenses, IDs, and professional photos with verification status
@@ -607,12 +687,14 @@ HealthRadar/
 - **Coming Soon Services**: Browse and express interest in upcoming healthcare services
 - **Distance Calculation**: Find nearby providers using Google Maps geolocation
 - **Approved Providers Only**: Search excludes pending and rejected providers
+- **Blood Bank Search**: Find blood banks by city and blood group availability
 
 ### Scheduling & Appointments
 - **Weekly Availability**: Customizable time slots per day of week
 - **Appointment Booking**: Complete booking workflow with confirmation
 - **Status Management**: Track appointments (pending, confirmed, completed, cancelled)
 - **Branch Selection**: Book at specific provider branches
+- **Family Member Appointments**: Book appointments for family members
 
 ### Video Consultations
 - **Jitsi Meet Integration**: Secure video conferencing with screen sharing
@@ -641,6 +723,7 @@ HealthRadar/
 - **Permission Middleware**: Fine-grained access control with role and resource validation
 - **Employee Access Control**: Restrict employee access to operational tasks only
 - **Real-time Tracking**: IP address and device capture on login/registration for security audit
+- **Disease Alert Management**: Create and manage location-based disease outbreak alerts
 
 ### Internationalization
 - **Multi-language Support**: Built-in i18n with translation files
@@ -653,6 +736,20 @@ HealthRadar/
 - **Nearby Provider Search**: Find providers within specified radius
 - **Map Display**: Interactive maps for provider locations
 - **Geoapify Backup**: Alternative geocoding service for reliability
+
+### Family & Health Management
+- **Family Members**: Add and manage family member profiles with complete details
+- **Relationship Tracking**: Track family relationships (parent, child, sibling, spouse, etc.)
+- **Family Appointments**: Book appointments on behalf of family members
+- **Health Monitoring**: Monitor family health records and appointments
+
+### Community Health Features
+- **Disease Alerts**: Location-based disease outbreak notifications
+- **Severity Levels**: Critical, high, medium, and low severity classifications
+- **Blood Bank Network**: Comprehensive blood bank directory
+- **Blood Donor Registry**: Register and manage blood donor profiles
+- **Emergency Blood Requests**: Create urgent blood requirement requests
+- **Blood Group Matching**: Smart matching for blood requests
 
 ### Appointment & Booking Features
 - **Consultation Type Validation**: Enforce valid consultation types (in-person/online) per service
@@ -677,6 +774,14 @@ HealthRadar/
 - **Coming Soon Services**: Manage and promote upcoming service offerings
 - **User Interest Tracking**: Track user interest in unreleased services
 - **Notification System**: Alert interested users when services launch
+- **FAQ Management**: Comprehensive FAQ system with category organization
+
+### Real-time & Sync Features
+- **Appwrite Integration**: Hybrid architecture for real-time updates
+- **Automatic Data Sync**: MongoDB ↔ Appwrite synchronization
+- **Real-time Notifications**: Instant updates for appointments and messages
+- **Live Chat**: Real-time messaging with Appwrite backend
+- **File Sync**: Synchronized file storage across platforms
 
 ## 🔐 Security Features
 
@@ -732,6 +837,47 @@ npm test
 4. Push to the branch (\`git push origin feature/AmazingFeature\`)
 5. Open a Pull Request
 
+## 📱 Native Android Application
+
+HealthRadar includes a native Android application built with modern Android development practices:
+
+### Android Tech Stack
+- **Language**: Kotlin 1.9.20
+- **UI Framework**: Jetpack Compose with Material Design 3
+- **Architecture**: MVVM with Clean Architecture
+- **Dependency Injection**: Hilt
+- **Networking**: Retrofit + OkHttp
+- **Local Database**: Room
+- **Image Loading**: Coil
+- **Async Operations**: Kotlin Coroutines + Flow
+- **Video Calls**: Jitsi Meet SDK
+- **Payments**: Cashfree SDK
+- **Testing**: JUnit 5, MockK, Kotest Property Testing
+- **Firebase**: Analytics, Crashlytics, Cloud Messaging
+
+### Android Features
+- Native video consultations with Jitsi Meet
+- Offline-first architecture with Room database
+- Material Design 3 theming with dynamic colors
+- Push notifications via Firebase Cloud Messaging
+- Secure payment processing with Cashfree
+- Image optimization and caching with Coil
+- Type-safe navigation with Compose Navigation
+- Reactive UI with Flow and StateFlow
+
+### Android Build Variants
+- **Debug**: Points to local backend (10.0.2.2:8000)
+- **Release**: Production backend with ProGuard optimization
+
+For detailed Android setup instructions, see `android/README.md`
+
+## 🌐 Platform Compatibility
+
+- **Web**: React-based responsive web application
+- **Android**: Native Android app (Android 7.0+)
+- **iOS**: Planned for future release
+- **Desktop**: Web application works on desktop browsers
+
 ## 📄 License
 
 This project is licensed under the MIT License.
@@ -739,6 +885,15 @@ This project is licensed under the MIT License.
 ## 📞 Support
 
 For support, please create an issue in the GitHub repository or contact the development team.
+
+## 📚 Additional Documentation
+
+- `MONGODB_APPWRITE_INTEGRATION.md` - Hybrid database architecture guide
+- `DEPLOYMENT.md` - Production deployment instructions
+- `ROLE_BASED_ACCESS_CONTROL_IMPLEMENTATION.md` - RBAC system details
+- `android/README.md` - Android app setup and architecture
+- `android/FIREBASE_SETUP.md` - Firebase configuration guide
+- `android/NETWORK_LAYER_IMPLEMENTATION.md` - Android networking details
 
 ---
 

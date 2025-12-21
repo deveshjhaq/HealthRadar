@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">HealthRadar</string>
+    
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancelar</string>
+    <string name="yes">Sí</string>
+    <string name="no">No</string>
+    <string name="save">Guardar</string>
+    <string name="edit">Editar</string>
+    <string name="delete">Eliminar</string>
+    <string name="retry">Reintentar</string>
+    <string name="loading">Cargando...</string>
+    <string name="error">Error</string>
+    <string name="success">Éxito</string>
+    <string name="back">Atrás</string>
+    <string name="next">Siguiente</string>
+    <string name="done">Hecho</string>
+    <string name="search">Buscar</string>
+    <string name="filter">Filtrar</string>
+    <string name="clear">Limpiar</string>
+    <string name="select">Seleccionar</string>
+    <string name="upload">Subir</string>
+    <string name="download">Descargar</string>
+    <string name="share">Compartir</string>
+    <string name="view">Ver</string>
+    <string name="close">Cerrar</string>
+    
+    <!-- Authentication -->
+    <string name="login">Iniciar Sesión</string>
+    <string name="register">Registrarse</string>
+    <string name="logout">Cerrar Sesión</string>
+    <string name="email">Correo Electrónico</string>
+    <string name="password">Contraseña</string>
+    <string name="confirm_password">Confirmar Contraseña</string>
+    <string name="name">Nombre</string>
+    <string name="phone">Número de Teléfono</string>
+    <string name="forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="create_account">Crear Cuenta</string>
+    <string name="already_have_account">¿Ya tienes una cuenta?</string>
+    <string name="dont_have_account">¿No tienes una cuenta?</string>
+    <string name="sign_in">Iniciar Sesión</string>
+    <string name="sign_up">Registrarse</string>
+    
+    <!-- OTP Verification -->
+    <string name="otp_verification">Verificación OTP</string>
+    <string name="enter_otp">Ingresa OTP</string>
+    <string name="otp_sent_to">OTP enviado a %1$s</string>
+    <string name="resend_otp">Reenviar OTP</string>
+    <string name="verify">Verificar</string>
+    <string name="otp_expires_in">OTP expira en %1$s</string>
+    
+    <!-- Home Screen -->
+    <string name="welcome">Bienvenido</string>
+    <string name="good_morning">Buenos Días</string>
+    <string name="good_afternoon">Buenas Tardes</string>
+    <string name="good_evening">Buenas Noches</string>
+    <string name="quick_actions">Acciones Rápidas</string>
+    <string name="find_providers">Buscar Proveedores</string>
+    <string name="book_appointment">Reservar Cita</string>
+    <string name="my_appointments">Mis Citas</string>
+    <string name="medical_records">Registros Médicos</string>
+    <string name="upcoming_appointments">Próximas Citas</string>
+    <string name="health_tips">Consejos de Salud</string>
+    
+    <!-- Search -->
+    <string name="search_providers">Buscar Proveedores</string>
+    <string name="service_type">Tipo de Servicio</string>
+    <string name="location">Ubicación</string>
+    <string name="specialty">Especialidad</string>
+    <string name="distance">Distancia</string>
+    <string name="rating">Calificación</string>
+    <string name="fees">Tarifas</string>
+    <string name="no_results_found">No se encontraron resultados</string>
+    <string name="try_different_search">Prueba con un término de búsqueda diferente</string>
+    <string name="km_away">%1$.1f km de distancia</string>
+    <string name="miles_away">%1$.1f millas de distancia</string>
+    
+    <!-- Language Selection -->
+    <string name="select_language">Seleccionar Idioma</string>
+    <string name="english">English</string>
+    <string name="hindi">हिंदी</string>
+    <string name="spanish">Español</string>
+    <string name="french">Français</string>
+    <string name="german">Deutsch</string>
+    <string name="maithili">मैथिली</string>
+    <string name="language_changed">Idioma cambiado exitosamente</string>
+    
+    <!-- Currency -->
+    <string name="currency_symbol">$</string>
+    <string name="amount_format">%1$s%2$.2f</string>
+    
+    <!-- Location Services -->
+    <string name="manual_location_entry">Entrada Manual de Ubicación</string>
+    <string name="manual_location_description">Ingrese sus coordenadas manualmente para encontrar proveedores cercanos</string>
+    <string name="latitude">Latitud</string>
+    <string name="longitude">Longitud</string>
+    <string name="invalid_latitude">La latitud debe estar entre -90 y 90</string>
+    <string name="invalid_longitude">La longitud debe estar entre -180 y 180</string>
+    <string name="use_location">Usar Ubicación</string>
+    <string name="location_permission_denied">Permiso de Ubicación Denegado</string>
+    <string name="location_permission_explanation">El acceso a la ubicación nos ayuda a encontrar proveedores de salud cercanos. Puede otorgar permiso o ingresar su ubicación manualmente.</string>
+    <string name="enter_manually">Ingresar Manualmente</string>
+    <string name="grant_permission">Otorgar Permiso</string>
+    <string name="getting_location">Obteniendo su ubicación...</string>
+    <string name="location_unavailable">Ubicación no disponible</string>
+    <string name="enable_location_services">Por favor habilite los servicios de ubicación</string>
+    <string name="current_location">Ubicación Actual</string>
+    <string name="use_current_location">Usar Ubicación Actual</string>
+    <string name="location_accuracy">Precisión: %1$.0f metros</string>
+
+    <!-- Chat -->
+    <string name="chat">Chat</string>
+    <string name="chat_title">Chat</string>
+    <string name="type_message">Escribe un mensaje...</string>
+    <string name="send">Enviar</string>
+    <string name="send_message">Enviar Mensaje</string>
+    <string name="no_messages">Aún no hay mensajes</string>
+    <string name="no_messages_yet">Aún no hay mensajes</string>
+    <string name="start_conversation">Inicia una conversación con tu proveedor</string>
+    <string name="message_sent">Mensaje enviado</string>
+    <string name="message_failed">Error al enviar mensaje</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_appointments">Citas</string>
+    <string name="nav_records">Registros</string>
+    <string name="nav_profile">Perfil</string>
+</resources>

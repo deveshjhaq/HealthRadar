@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from 'sonner';
 
 const api = axios.create({ baseURL: process.env.REACT_APP_API_URL });
 api.interceptors.request.use((config) => {
@@ -41,7 +42,7 @@ export default function FinanceRefunds() {
   };
 
   const rejectRefund = async (id) => {
-    alert("Rejecting refund will notify user");
+    toast.info("Rejecting refund will notify user");
     // API for reject not explicitly provided; assuming PATCH with status
   };
 

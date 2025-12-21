@@ -61,9 +61,11 @@ const AdminDashboard = () => {
       // Fetch pending approvals
       try {
         const approvalsRes = await axios.get(`${API}/admin/pending-approvals`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
+          params: { limit: 50 }
         });
-        setPendingApprovals(approvalsRes.data);
+        const data = approvalsRes.data;
+        setPendingApprovals(Array.isArray(data.items) ? data.items : (Array.isArray(data) ? data : []));
       } catch (err) {
         console.error('Failed to fetch pending approvals:', err);
       }

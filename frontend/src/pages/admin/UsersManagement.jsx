@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from 'sonner';
 
 const api = axios.create({ baseURL: process.env.REACT_APP_API_URL });
 api.interceptors.request.use((config) => {
@@ -11,6 +12,11 @@ api.interceptors.request.use((config) => {
 export default function UsersManagement() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [suspendedFilter, setSuspendedFilter] = useState('all');
+  const [total, setTotal] = useState(0);
+  const limit = 20;
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -33,10 +39,14 @@ export default function UsersManagement() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      // Prefer backend admin users endpoint
-      const res = await api.get("/admin/users");
-      const list = Array.isArray(res.data) ? res.data : (res.data?.users || []);
-      setUsers(Array.isArray(list) ? list : []);
+      const params = { skip: page * limit, limit };
+      if (roleFilter !== 'all') params.role = roleFilter;
+      if (suspendedFilter !== 'all') params.suspended = suspendedFilter === 'true';
+      const res = await api.get("/admin/users", { params });
+      const data = res.data;
+      const list = Array.isArray(data.items) ? data.items : [];
+      setUsers(list);
+      setTotal(data.total || list.length);
     } catch (e) {
       console.error("Failed to load users", e);
     } finally {
@@ -50,14 +60,15 @@ export default function UsersManagement() {
   };
 
   const submitCreate = async () => {
-    if (!createForm.email || !createForm.password || !createForm.phone || !createForm.name) return alert("All fields required");
+    if (!createForm.email || !createForm.password || !createForm.phone || !createForm.name) return toast.error("All fields required");
     setCreating(true);
     try {
       await api.post("/admin/users", createForm);
       setShowCreate(false);
       fetchUsers();
+      toast.success('User created');
     } catch (e) {
-      alert(e.response?.data?.detail || "Create failed");
+      toast.error(e.response?.data?.detail || "Create failed");
     } finally {
       setCreating(false);
     }
@@ -84,8 +95,9 @@ export default function UsersManagement() {
       await api.patch(`/admin/users/${selectedUser.id}`, editForm);
       setShowEdit(false);
       fetchUsers();
+      toast.success('User updated');
     } catch (e) {
-      alert(e.response?.data?.detail || "Update failed");
+      toast.error(e.response?.data?.detail || "Update failed");
     } finally {
       setUpdating(false);
     }
@@ -106,15 +118,17 @@ export default function UsersManagement() {
     }
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => { fetchUsers(); }, [page, roleFilter, suspendedFilter]);
 
   const toggleSuspend = async (user) => {
     try {
       const newStatus = !user.suspended;
-      await api.patch(`/admin/users/${user.id}/suspend`, null, { params: { suspended: newStatus } });
+      await api.patch(`/admin/users/${user.id}/suspend`, { suspended: newStatus });
       fetchUsers();
+      toast.success(newStatus ? 'User suspended' : 'User activated');
     } catch (e) {
       console.error("Suspend/Activate failed", e);
+      toast.error(e.response?.data?.detail || 'Suspend toggle failed');
     }
   };
 
@@ -123,7 +137,7 @@ export default function UsersManagement() {
       // Admin view: fetch appointments for selected user if supported, else show user's own count via stats
       const res = await api.get("/appointments/user");
       const list = res.data?.appointments || res.data || [];
-      alert(`Appointments: ${Array.isArray(list) ? list.length : 0}`);
+      toast(`Appointments: ${Array.isArray(list) ? list.length : 0}`);
     } catch (e) {
       console.error("Fetch appointments failed", e);
     }
@@ -134,6 +148,18 @@ export default function UsersManagement() {
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-2xl font-semibold">User Management</h2>
         <button onClick={openCreate} className="px-4 py-2 bg-green-600 text-white rounded">➕ Add User</button>
+      </div>
+      <div className="flex flex-wrap gap-3 mb-4 items-center">
+        <select className="border rounded px-3 py-2" value={roleFilter} onChange={(e)=>{setPage(0);setRoleFilter(e.target.value);}}>
+          <option value="all">All Roles</option>
+          {['end_user','doctor','dentist','lab','ultrasound','other_service','hospital','employee','admin'].map(r=> <option key={r} value={r}>{r}</option>)}
+        </select>
+        <select className="border rounded px-3 py-2" value={suspendedFilter} onChange={(e)=>{setPage(0);setSuspendedFilter(e.target.value);}}>
+          <option value="all">All Status</option>
+          <option value="false">Active</option>
+          <option value="true">Suspended</option>
+        </select>
+        <span className="text-sm text-gray-600">Total: {total}</span>
       </div>
       {loading ? <p>Loading...</p> : (
         <div className="space-y-3">
@@ -154,6 +180,11 @@ export default function UsersManagement() {
               </div>
             </div>
           ))}
+          <div className="flex justify-between items-center pt-4">
+            <button disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} className="px-3 py-2 bg-gray-200 rounded disabled:opacity-50">Prev</button>
+            <span className="text-sm">Page {page+1} / {Math.max(1, Math.ceil(total/limit))}</span>
+            <button disabled={(page+1)*limit >= total} onClick={()=>setPage(p=>p+1)} className="px-3 py-2 bg-gray-200 rounded disabled:opacity-50">Next</button>
+          </div>
         </div>
       )}
       {showModal && (

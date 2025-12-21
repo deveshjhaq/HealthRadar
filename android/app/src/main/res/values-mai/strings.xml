@@ -1,0 +1,451 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">हेल्थरडार</string>
+    
+    <!-- Common -->
+    <string name="ok">ठीक अछि</string>
+    <string name="cancel">रद्द करू</string>
+    <string name="yes">हँ</string>
+    <string name="no">नहि</string>
+    <string name="save">सेव करू</string>
+    <string name="edit">संपादन करू</string>
+    <string name="delete">हटाबू</string>
+    <string name="retry">फेर कोशिश करू</string>
+    <string name="loading">लोड भ रहल अछि...</string>
+    <string name="error">त्रुटि</string>
+    <string name="success">सफल</string>
+    <string name="back">वापस</string>
+    <string name="next">आगाँ</string>
+    <string name="done">पूर्ण</string>
+    <string name="search">खोजू</string>
+    <string name="filter">फिल्टर</string>
+    <string name="clear">साफ करू</string>
+    <string name="select">चुनू</string>
+    <string name="upload">अपलोड करू</string>
+    <string name="download">डाउनलोड करू</string>
+    <string name="share">साझा करू</string>
+    <string name="view">देखू</string>
+    <string name="close">बन्द करू</string>
+    
+    <!-- Authentication -->
+    <string name="login">लॉगिन</string>
+    <string name="register">पंजीकरण</string>
+    <string name="logout">लॉगआउट</string>
+    <string name="email">ईमेल</string>
+    <string name="password">पासवर्ड</string>
+    <string name="confirm_password">पासवर्ड क पुष्टि करू</string>
+    <string name="name">नाम</string>
+    <string name="phone">फोन नम्बर</string>
+    <string name="forgot_password">पासवर्ड बिसरि गेल?</string>
+    <string name="create_account">खाता बनाबू</string>
+    <string name="already_have_account">पहिनहि खाता अछि?</string>
+    <string name="dont_have_account">खाता नहि अछि?</string>
+    <string name="sign_in">साइन इन</string>
+    <string name="sign_up">साइन अप</string>
+    
+    <!-- OTP Verification -->
+    <string name="otp_verification">ओटीपी सत्यापन</string>
+    <string name="enter_otp">ओटीपी दर्ज करू</string>
+    <string name="otp_sent_to">%1$s पर ओटीपी पठाओल गेल</string>
+    <string name="resend_otp">ओटीपी फेर पठाबू</string>
+    <string name="verify">सत्यापित करू</string>
+    <string name="otp_expires_in">ओटीपी %1$s मे समाप्त भ जेतै</string>
+    
+    <!-- Home Screen -->
+    <string name="welcome">स्वागत</string>
+    <string name="good_morning">शुभ प्रभात</string>
+    <string name="good_afternoon">नमस्कार</string>
+    <string name="good_evening">शुभ संध्या</string>
+    <string name="quick_actions">त्वरित कार्य</string>
+    <string name="find_providers">प्रदाता खोजू</string>
+    <string name="book_appointment">अपॉइंटमेंट बुक करू</string>
+    <string name="my_appointments">हमर अपॉइंटमेंट</string>
+    <string name="medical_records">मेडिकल रिकॉर्ड</string>
+    <string name="upcoming_appointments">आगामी अपॉइंटमेंट</string>
+    <string name="health_tips">स्वास्थ्य सुझाव</string>
+    
+    <!-- Search -->
+    <string name="search_providers">प्रदाता खोजू</string>
+    <string name="service_type">सेवा प्रकार</string>
+    <string name="location">स्थान</string>
+    <string name="specialty">विशेषता</string>
+    <string name="distance">दूरी</string>
+    <string name="rating">रेटिंग</string>
+    <string name="fees">शुल्क</string>
+    <string name="no_results_found">कोनो परिणाम नहि भेटल</string>
+    <string name="try_different_search">अलग खोज शब्द आजमाबू</string>
+    <string name="km_away">%1$.1f किमी दूर</string>
+    <string name="miles_away">%1$.1f मील दूर</string>
+    
+    <!-- Provider Profile -->
+    <string name="provider_profile">प्रदाता प्रोफाइल</string>
+    <string name="experience">अनुभव</string>
+    <string name="years_experience">%1$d साल क अनुभव</string>
+    <string name="services">सेवा सभ</string>
+    <string name="reviews">समीक्षा सभ</string>
+    <string name="location_map">स्थान</string>
+    <string name="contact_info">संपर्क जानकारी</string>
+    <string name="branches">शाखा सभ</string>
+    <string name="linked_services">जुड़ल सेवा सभ</string>
+    <string name="view_profile">प्रोफाइल देखू</string>
+    
+    <!-- Booking -->
+    <string name="book_appointment_title">अपॉइंटमेंट बुक करू</string>
+    <string name="select_date">तारीख चुनू</string>
+    <string name="select_time">समय चुनू</string>
+    <string name="select_service">सेवा चुनू</string>
+    <string name="select_branch">शाखा चुनू</string>
+    <string name="consultation_type">परामर्श प्रकार</string>
+    <string name="in_person">व्यक्तिगत</string>
+    <string name="video_call">वीडियो कॉल</string>
+    <string name="appointment_notes">अपॉइंटमेंट नोट्स</string>
+    <string name="optional_notes">प्रदाता लेल वैकल्पिक नोट्स</string>
+    <string name="confirm_booking">बुकिंग क पुष्टि करू</string>
+    <string name="booking_summary">बुकिंग सारांश</string>
+    <string name="total_amount">कुल राशि</string>
+    
+    <!-- Payment -->
+    <string name="payment">भुगतान</string>
+    <string name="payment_summary">भुगतान सारांश</string>
+    <string name="proceed_to_payment">भुगतान लेल आगाँ बढ़ू</string>
+    <string name="payment_successful">भुगतान सफल</string>
+    <string name="payment_failed">भुगतान असफल</string>
+    <string name="payment_pending">भुगतान लंबित</string>
+    <string name="order_id">ऑर्डर आईडी</string>
+    <string name="transaction_id">लेनदेन आईडी</string>
+    <string name="payment_method">भुगतान विधि</string>
+    <string name="amount_paid">भुगतान कएल गेल राशि</string>
+    
+    <!-- Appointments -->
+    <string name="appointments">अपॉइंटमेंट सभ</string>
+    <string name="appointments_title">अपॉइंटमेंट सभ</string>
+    <string name="appointment_details">अपॉइंटमेंट विवरण</string>
+    <string name="appointment_date">अपॉइंटमेंट तारीख</string>
+    <string name="appointment_time">अपॉइंटमेंट समय</string>
+    <string name="appointment_status">स्थिति</string>
+    <string name="pending">लंबित</string>
+    <string name="confirmed">पुष्ट</string>
+    <string name="completed">पूर्ण</string>
+    <string name="cancelled">रद्द</string>
+    <string name="join_video_call">वीडियो कॉल मे शामिल होउ</string>
+    <string name="cancel_appointment">अपॉइंटमेंट रद्द करू</string>
+    <string name="reschedule_appointment">अपॉइंटमेंट फेर निर्धारित करू</string>
+    <string name="no_appointments">कोनो अपॉइंटमेंट नहि भेटल</string>
+    <string name="no_appointments_title">कोनो अपॉइंटमेंट नहि</string>
+    <string name="no_appointments_message">अहाँ अखन धरि कोनो अपॉइंटमेंट बुक नहि कएल अछि। स्वास्थ्य सेवा प्रदाता खोजि कए शुरू करू।</string>
+    <string name="loading_appointments">अपॉइंटमेंट सभ लोड भ रहल अछि...</string>
+    <string name="loading_appointment_details">अपॉइंटमेंट विवरण लोड भ रहल अछि...</string>
+    <string name="error_loading_appointments">अपॉइंटमेंट सभ लोड करबा मे असफल</string>
+    <string name="error_loading_appointment">अपॉइंटमेंट विवरण लोड करबा मे असफल</string>
+    <string name="filter_appointments">अपॉइंटमेंट सभ फिल्टर करू</string>
+    <string name="sort_appointments">अपॉइंटमेंट सभ क्रमबद्ध करू</string>
+    <string name="all_statuses">सभ स्थिति</string>
+    <string name="clear_filters">फिल्टर साफ करू</string>
+    <string name="apply_filters">फिल्टर लागू करू</string>
+    <string name="sort_date_newest">तारीख (नवीनतम पहिने)</string>
+    <string name="sort_date_oldest">तारीख (पुरान पहिने)</string>
+    <string name="sort_status">स्थिति</string>
+    <string name="sort_provider">प्रदाता</string>
+    <string name="provider_name">प्रदाता नाम</string>
+    <string name="provider_information">प्रदाता जानकारी</string>
+    <string name="provider_info_unavailable">प्रदाता जानकारी उपलब्ध नहि</string>
+    <string name="service_information">सेवा जानकारी</string>
+    <string name="service_name">सेवा नाम</string>
+    <string name="description">विवरण</string>
+    <string name="price">मूल्य</string>
+    <string name="price_format">₹%.2f</string>
+    <string name="duration">अवधि</string>
+    <string name="duration_minutes">%d मिनट</string>
+    <string name="notes">नोट्स</string>
+    <string name="actions">कार्य सभ</string>
+    <string name="open_chat">चैट खोलू</string>
+    <string name="cancelling">रद्द भ रहल अछि...</string>
+    <string name="cancel_appointment_title">अपॉइंटमेंट रद्द करू</string>
+    <string name="cancel_appointment_message">की अहाँ निश्चित छी जे एहि अपॉइंटमेंट क रद्द करब चाहैत छी? ई कार्य पूर्ववत नहि कएल जा सकैत अछि।</string>
+    <string name="keep_appointment">अपॉइंटमेंट राखू</string>
+    <string name="date">तारीख</string>
+    <string name="time">समय</string>
+    <string name="booked_on">बुक कएल गेल</string>
+    <string name="status">स्थिति</string>
+    <string name="rating_format">%.1f ★</string>
+    <string name="navigate_back">वापस जाउ</string>
+    
+    <!-- Video Call -->
+    <string name="video_consultation">वीडियो परामर्श</string>
+    <string name="connecting">जुड़ि रहल अछि...</string>
+    <string name="connecting_to_video_call">वीडियो कॉल सँ जुड़ि रहल अछि...</string>
+    <string name="call_ended">कॉल समाप्त</string>
+    <string name="mute">मूक</string>
+    <string name="unmute">अमूक</string>
+    <string name="camera_on">कैमरा चालू</string>
+    <string name="camera_off">कैमरा बन्द</string>
+    <string name="end_call">कॉल समाप्त करू</string>
+    <string name="speaker">स्पीकर</string>
+    <string name="video_call_error">वीडियो कॉल त्रुटि</string>
+    <string name="go_back">वापस जाउ</string>
+    
+    <!-- Chat -->
+    <string name="chat">चैट</string>
+    <string name="chat_title">चैट</string>
+    <string name="type_message">संदेश टाइप करू...</string>
+    <string name="send">पठाबू</string>
+    <string name="send_message">संदेश पठाबू</string>
+    <string name="no_messages">अखन धरि कोनो संदेश नहि</string>
+    <string name="no_messages_yet">अखन धरि कोनो संदेश नहि</string>
+    <string name="start_conversation">अपन प्रदाता सँ बातचीत शुरू करू</string>
+    <string name="message_sent">संदेश पठाओल गेल</string>
+    <string name="message_failed">संदेश पठेबा मे असफल</string>
+    
+    <!-- Medical Records -->
+    <string name="medical_records_title">मेडिकल रिकॉर्ड</string>
+    <string name="prescriptions">नुस्खा सभ</string>
+    <string name="reports">रिपोर्ट सभ</string>
+    <string name="documents">दस्तावेज सभ</string>
+    <string name="upload_document">दस्तावेज अपलोड करू</string>
+    <string name="select_document_type">दस्तावेज प्रकार चुनू</string>
+    <string name="file_uploaded">फाइल सफलतापूर्वक अपलोड भेल</string>
+    <string name="upload_failed">अपलोड असफल</string>
+    <string name="no_documents">कोनो दस्तावेज नहि भेटल</string>
+    <string name="no_documents_found">कोनो दस्तावेज नहि भेटल</string>
+    <string name="upload_first_document">शुरू करबा लेल अपन पहिल दस्तावेज अपलोड करू</string>
+    <string name="error_loading_documents">दस्तावेज सभ लोड करबा मे त्रुटि</string>
+    <string name="filter_documents">दस्तावेज सभ फिल्टर करू</string>
+    <string name="document_type">दस्तावेज प्रकार</string>
+    <string name="date_range">तारीख सीमा</string>
+    <string name="start_date">शुरुआती तारीख</string>
+    <string name="end_date">अंतिम तारीख</string>
+    <string name="document_viewer">दस्तावेज दर्शक</string>
+    <string name="prescription">नुस्खा</string>
+    <string name="report">रिपोर्ट</string>
+    <string name="document">दस्तावेज</string>
+    <string name="select_file">फाइल चुनू</string>
+    
+    <!-- Reviews -->
+    <string name="write_review">समीक्षा लिखू</string>
+    <string name="rate_provider">प्रदाता क रेटिंग दिअ</string>
+    <string name="rate_your_experience">अपन अनुभव क रेटिंग दिअ</string>
+    <string name="rating_description">एहि प्रदाता सँ अपन समग्र अनुभव क कोना रेटिंग देब?</string>
+    <string name="star_rating">तारा %1$d</string>
+    <string name="filled_star">भरल तारा</string>
+    <string name="empty_star">खाली तारा</string>
+    <string name="rating_poor">खराब</string>
+    <string name="rating_fair">ठीक</string>
+    <string name="rating_good">नीक</string>
+    <string name="rating_very_good">बहुत नीक</string>
+    <string name="rating_excellent">उत्कृष्ट</string>
+    <string name="add_comment_optional">टिप्पणी जोड़ू (वैकल्पिक)</string>
+    <string name="comment_description">अन्य मरीज सभ क सूचित निर्णय लेबा मे मदद करबा लेल अपन अनुभव साझा करू।</string>
+    <string name="comment_placeholder">एहि प्रदाता सँ अपन अनुभव क बारे मे बताबू...</string>
+    <string name="comment_character_limit">%1$d / %2$d अक्षर</string>
+    <string name="review_comment">समीक्षा टिप्पणी</string>
+    <string name="submit_review">समीक्षा जमा करू</string>
+    <string name="review_submitted">समीक्षा सफलतापूर्वक जमा भेल</string>
+    <string name="review_submitted_successfully">अहाँक समीक्षा सफलतापूर्वक जमा भ गेल अछि। अहाँक प्रतिक्रिया लेल धन्यवाद!</string>
+    <string name="review_failed">समीक्षा जमा करबा मे असफल</string>
+    <string name="no_reviews">अखन धरि कोनो समीक्षा नहि</string>
+    <string name="stars">%1$d तारा</string>
+    <string name="provider">प्रदाता</string>
+    <string name="service">सेवा</string>
+    <string name="date_time">तारीख आ समय</string>
+    
+    <!-- Profile -->
+    <string name="profile">प्रोफाइल</string>
+    <string name="edit_profile">प्रोफाइल संपादित करू</string>
+    <string name="personal_info">व्यक्तिगत जानकारी</string>
+    <string name="gender">लिंग</string>
+    <string name="blood_group">रक्त समूह</string>
+    <string name="emergency_contact">आपातकालीन संपर्क</string>
+    <string name="profile_photo">प्रोफाइल फोटो</string>
+    <string name="change_photo">फोटो बदलू</string>
+    <string name="account_settings">खाता सेटिंग</string>
+    <string name="language_settings">भाषा सेटिंग</string>
+    <string name="notification_settings">सूचना सेटिंग</string>
+    <string name="privacy_settings">गोपनीयता सेटिंग</string>
+    
+    <!-- Notifications -->
+    <string name="notifications">सूचना सभ</string>
+    <string name="mark_as_read">पढ़ल के रूप मे चिह्नित करू</string>
+    <string name="mark_all_as_read">सभ क पढ़ल के रूप मे चिह्नित करू</string>
+    <string name="mark_all_read">सभ क पढ़ल के रूप मे चिह्नित करू</string>
+    <string name="no_notifications">कोनो सूचना नहि</string>
+    <string name="no_notifications_description">जखन महत्वपूर्ण अपडेट आ रिमाइंडर आओत तखन अहाँ ओकरा एतय देखब।</string>
+    <string name="notification_settings_title">सूचना सेटिंग</string>
+    <string name="push_notifications">पुश सूचना</string>
+    <string name="appointment_reminders">अपॉइंटमेंट रिमाइंडर</string>
+    <string name="chat_messages">चैट संदेश</string>
+    <string name="filter_notifications">सूचना सभ फिल्टर करू</string>
+    <string name="show_only_unread">केवल अपठित देखाबू</string>
+    <string name="notification_type">सूचना प्रकार</string>
+    <string name="all_types">सभ प्रकार</string>
+    <string name="appointment_confirmed">अपॉइंटमेंट पुष्ट</string>
+    <string name="appointment_reminder">अपॉइंटमेंट रिमाइंडर</string>
+    <string name="chat_message">चैट संदेश</string>
+    <string name="payment_success">भुगतान सफल</string>
+    <string name="apply_filter">फिल्टर लागू करू</string>
+    <string name="delete_notification">सूचना हटाबू</string>
+    <string name="loading_notifications">सूचना सभ लोड भ रहल अछि...</string>
+    <string name="refresh">रिफ्रेश</string>
+    <string name="dismiss">खारिज</string>
+    
+    <!-- Articles -->
+    <string name="articles">लेख सभ</string>
+    <string name="health_articles">स्वास्थ्य लेख</string>
+    <string name="article_categories">श्रेणी सभ</string>
+    <string name="read_more">आओर पढ़ू</string>
+    <string name="author">लेखक</string>
+    <string name="published_date">प्रकाशन तारीख</string>
+    <string name="views">दृश्य</string>
+    <string name="no_articles">कोनो लेख नहि भेटल</string>
+    <string name="search_articles">लेख खोजू...</string>
+    <string name="clear_search">खोज साफ करू</string>
+    <string name="all_categories">सभ श्रेणी</string>
+    <string name="filter_articles">लेख सभ फिल्टर करू</string>
+    <string name="category">श्रेणी</string>
+    <string name="author_type">लेखक प्रकार</string>
+    <string name="all">सभ</string>
+    <string name="sort_by">क्रमबद्ध करू</string>
+    <string name="newest_first">नवीनतम पहिने</string>
+    <string name="oldest_first">पुरान पहिने</string>
+    <string name="most_viewed">सबसँ बेसी देखल गेल</string>
+    <string name="alphabetical">वर्णानुक्रम</string>
+    <string name="clear_all">सभ साफ करू</string>
+    <string name="loading_articles">लेख सभ लोड भ रहल अछि...</string>
+    <string name="loading_article">लेख लोड भ रहल अछि...</string>
+    <string name="no_articles_available">कोनो लेख उपलब्ध नहि</string>
+    <string name="check_back_later_for_new_articles">नव लेख लेल बाद मे फेर देखू</string>
+    <string name="bookmark">बुकमार्क</string>
+    <string name="tags">टैग सभ</string>
+    <string name="related_articles">संबंधित लेख</string>
+    
+    <!-- Coming Soon -->
+    <string name="coming_soon">जल्दिए आबि रहल अछि</string>
+    <string name="coming_soon_services">जल्दिए आबि रहल सेवा सभ</string>
+    <string name="upcoming_services">आगामी सेवा सभ</string>
+    <string name="notify_me">हमरा सूचित करू</string>
+    <string name="interest_registered">रुचि पंजीकृत</string>
+    <string name="expected_launch">अपेक्षित: %1$s</string>
+    <string name="no_upcoming_services">कोनो आगामी सेवा नहि</string>
+    <string name="exciting_services_coming_soon">रोमांचक सेवा सभ जल्दिए आबि रहल अछि!</string>
+    <string name="be_first_to_know_about_new_services">नव स्वास्थ्य सेवा उपलब्ध भेला पर सबसँ पहिने जानू</string>
+    <string name="processing">प्रक्रिया भ रहल अछि...</string>
+    <string name="loading_services">सेवा सभ लोड भ रहल अछि...</string>
+    <string name="check_back_later_for_new_services">नव सेवा लेल बाद मे फेर देखू</string>
+    
+    <!-- Refunds -->
+    <string name="refund">रिफंड</string>
+    <string name="request_refund">रिफंड क अनुरोध करू</string>
+    <string name="refund_reason">रिफंड कारण</string>
+    <string name="refund_history">रिफंड इतिहास</string>
+    <string name="refund_status">रिफंड स्थिति</string>
+    <string name="refund_approved">स्वीकृत</string>
+    <string name="refund_rejected">अस्वीकृत</string>
+    <string name="refund_processed">प्रक्रिया भेल</string>
+    <string name="refund_request_title">रिफंड क अनुरोध करू</string>
+    <string name="refund_request_description">कृपया अपन रिफंड अनुरोध लेल विस्तृत कारण प्रदान करू। हमर टीम एकर समीक्षा करत आ 2-3 कार्य दिवस मे अहाँ सँ संपर्क करत।</string>
+    <string name="refund_reason_placeholder">कृपया बताबू जे अहाँ रिफंड किएक चाहैत छी...</string>
+    <string name="character_count">%1$d / %2$d</string>
+    <string name="refund_requirements">रिफंड आवश्यकता सभ</string>
+    <string name="refund_requirements_list">• कारण कम सँ कम 10 अक्षर क होबाक चाही\n• रिफंड 5-7 कार्य दिवस मे प्रक्रिया होइत अछि\n• समय क आधार पर रद्दीकरण शुल्क लागू भ सकैत अछि\n• मेडिकल आपातकाल क प्राथमिकता देल जाइत अछि</string>
+    <string name="submitting">जमा भ रहल अछि...</string>
+    <string name="submit_refund_request">रिफंड अनुरोध जमा करू</string>
+    <string name="no_refund_history">कोनो रिफंड इतिहास नहि</string>
+    <string name="no_refund_history_description">अहाँ अखन धरि कोनो रिफंड क अनुरोध नहि कएल अछि। रिफंड अनुरोध जमा कएला पर एतय देखाओल जेतै।</string>
+    <string name="refund_id">रिफंड #%1$s</string>
+    <string name="appointment">अपॉइंटमेंट</string>
+    <string name="unknown_provider">अज्ञात प्रदाता</string>
+    <string name="amount">राशि</string>
+    <string name="currency_format">₹%.2f</string>
+    <string name="reason">कारण</string>
+    <string name="rejection_reason">अस्वीकृति कारण</string>
+    <string name="requested_at">अनुरोध कएल गेल</string>
+    <string name="processed_at">प्रक्रिया कएल गेल</string>
+    <string name="status_pending">लंबित</string>
+    <string name="status_approved">स्वीकृत</string>
+    <string name="status_rejected">अस्वीकृत</string>
+    <string name="status_processed">प्रक्रिया भेल</string>
+    
+    <!-- Settings -->
+    <string name="settings">सेटिंग</string>
+    <string name="select_language">भाषा चुनू</string>
+    <string name="english">English</string>
+    <string name="hindi">हिंदी</string>
+    <string name="spanish">Español</string>
+    <string name="french">Français</string>
+    <string name="german">Deutsch</string>
+    <string name="maithili">मैथिली</string>
+    <string name="language_changed">भाषा सफलतापूर्वक बदलि गेल</string>
+    
+    <!-- Error Messages -->
+    <string name="network_error">नेटवर्क त्रुटि। कृपया अपन कनेक्शन जाँचू।</string>
+    <string name="server_error">सर्वर त्रुटि। कृपया बाद मे फेर कोशिश करू।</string>
+    <string name="invalid_credentials">गलत ईमेल या पासवर्ड</string>
+    <string name="session_expired">सत्र समाप्त। कृपया फेर लॉगिन करू।</string>
+    <string name="validation_error">कृपया अपन इनपुट जाँचू</string>
+    <string name="file_too_large">फाइल बहुत पैघ। अधिकतम आकार 10MB अछि।</string>
+    <string name="invalid_file_type">गलत फाइल प्रकार</string>
+    <string name="permission_denied">अनुमति अस्वीकृत</string>
+    <string name="location_permission_required">स्थान अनुमति आवश्यक</string>
+    <string name="camera_permission_required">कैमरा अनुमति आवश्यक</string>
+    <string name="microphone_permission_required">माइक्रोफोन अनुमति आवश्यक</string>
+    
+    <!-- Validation Messages -->
+    <string name="field_required">ई फील्ड आवश्यक अछि</string>
+    <string name="invalid_email">गलत ईमेल प्रारूप</string>
+    <string name="invalid_phone">गलत फोन नम्बर</string>
+    <string name="password_too_short">पासवर्ड कम सँ कम 8 अक्षर क होबाक चाही</string>
+    <string name="passwords_dont_match">पासवर्ड मेल नहि खाइत अछि</string>
+    <string name="invalid_otp">गलत ओटीपी</string>
+    <string name="otp_expired">ओटीपी समाप्त भ गेल अछि</string>
+    
+    <!-- Offline Messages -->
+    <string name="offline_mode">ऑफलाइन मोड</string>
+    <string name="no_internet">कोनो इंटरनेट कनेक्शन नहि</string>
+    <string name="cached_data">कैश्ड डेटा देखाओल जा रहल अछि</string>
+    <string name="last_sync">अंतिम सिंक: %1$s</string>
+    <string name="sync_required">इंटरनेट कनेक्शन आवश्यक</string>
+    <string name="data_synced">डेटा सफलतापूर्वक सिंक भेल</string>
+    
+    <!-- Date and Time -->
+    <string name="today">आइ</string>
+    <string name="tomorrow">काल्हि</string>
+    <string name="yesterday">बीतल काल्हि</string>
+    <string name="morning">भोर</string>
+    <string name="afternoon">दुपहर</string>
+    <string name="evening">संध्या</string>
+    <string name="night">राति</string>
+    
+    <!-- Currency -->
+    <string name="currency_symbol">₹</string>
+    <string name="amount_format">%1$s%2$.2f</string>
+    
+    <!-- Distance Units -->
+    <string name="kilometers">किलोमीटर</string>
+    <string name="miles">मील</string>
+    
+    <!-- Location Services -->
+    <string name="manual_location_entry">मैन्युअल स्थान प्रविष्टि</string>
+    <string name="manual_location_description">नजदीकी प्रदाता सभ खोजबा लेल अपन निर्देशांक मैन्युअल रूप सँ दर्ज करू</string>
+    <string name="latitude">अक्षांश</string>
+    <string name="longitude">देशांतर</string>
+    <string name="invalid_latitude">अक्षांश -90 आ 90 क बीच होबाक चाही</string>
+    <string name="invalid_longitude">देशांतर -180 आ 180 क बीच होबाक चाही</string>
+    <string name="use_location">स्थान क उपयोग करू</string>
+    <string name="location_permission_denied">स्थान अनुमति अस्वीकृत</string>
+    <string name="location_permission_explanation">स्थान पहुँच हमरा नजदीकी स्वास्थ्य सेवा प्रदाता सभ खोजबा मे मदद करैत अछि। अहाँ अनुमति द सकैत छी या अपन स्थान मैन्युअल रूप सँ दर्ज कर सकैत छी।</string>
+    <string name="enter_manually">मैन्युअल रूप सँ दर्ज करू</string>
+    <string name="grant_permission">अनुमति दिअ</string>
+    <string name="getting_location">अहाँक स्थान प्राप्त कएल जा रहल अछि...</string>
+    <string name="location_unavailable">स्थान अनुपलब्ध</string>
+    <string name="enable_location_services">कृपया स्थान सेवा सभ सक्षम करू</string>
+    <string name="current_location">वर्तमान स्थान</string>
+    <string name="use_current_location">वर्तमान स्थान क उपयोग करू</string>
+    <string name="location_accuracy">सटीकता: %1$.0f मीटर</string>
+    
+    <!-- Bottom Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_search">खोजू</string>
+    <string name="nav_appointments">अपॉइंटमेंट</string>
+    <string name="nav_records">रिकॉर्ड</string>
+    <string name="nav_profile">प्रोफाइल</string>
+</resources>

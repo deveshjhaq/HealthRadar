@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from 'sonner';
 
 const api = axios.create({ baseURL: process.env.REACT_APP_API_URL });
 api.interceptors.request.use((config) => {
@@ -8,9 +9,31 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-function DocumentModal({ open, onClose, provider }) {
+function DocumentModal({ open, onClose, provider, refresh }) {
+  const [docType, setDocType] = useState('medical_license');
+  const [file, setFile] = useState(null);
+  const [remarks, setRemarks] = useState('');
+  const [uploading, setUploading] = useState(false);
   if (!open || !provider) return null;
   const docs = provider.documents || [];
+
+  const upload = async () => {
+    if (!file) return toast.error('Select file');
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('doc_type', docType);
+      if (remarks) form.append('remarks', remarks);
+      await api.post(`/admin/providers/${provider.id}/documents`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      toast.success('Document uploaded');
+      setFile(null); setRemarks('');
+      refresh();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Upload failed');
+    } finally { setUploading(false); }
+  };
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
       <div className="bg-white w-full max-w-2xl rounded-lg p-4">
@@ -18,18 +41,30 @@ function DocumentModal({ open, onClose, provider }) {
           <h3 className="text-lg font-semibold">KYC Documents - {provider.name}</h3>
           <button className="text-gray-500" onClick={onClose}>✕</button>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 mb-4">
           {docs.length === 0 && <p className="text-gray-500">No documents uploaded.</p>}
           {docs.map((d) => (
             <div key={d.id} className="border rounded p-2">
-              <p className="text-sm font-medium">{d.type || "Document"}</p>
-              {d.url ? (
-                <img alt={d.type} src={d.url} className="mt-2 w-full h-40 object-cover rounded" />
+              <p className="text-xs font-medium">{d.doc_type || d.type || "Document"}</p>
+              {d.file_url || d.url ? (
+                <img alt={d.doc_type} src={d.file_url || d.url} className="mt-2 w-full h-40 object-cover rounded" />
               ) : (
-                <p className="text-gray-500">No preview</p>
+                <p className="text-gray-500 text-xs">No preview</p>
               )}
+              {d.status && <p className="text-[10px] mt-1">Status: {d.status}</p>}
             </div>
           ))}
+        </div>
+        <div className="border-t pt-3">
+          <h4 className="text-sm font-semibold mb-2">Upload New Document</h4>
+            <div className="flex flex-wrap gap-2 mb-2">
+              <select className="border rounded px-2 py-1" value={docType} onChange={(e)=>setDocType(e.target.value)}>
+                {['medical_license','medical_degree','govt_id','clinic_affiliation','professional_photo','other'].map(t=> <option key={t} value={t}>{t}</option>)}
+              </select>
+              <input type="file" className="border rounded px-2 py-1" onChange={(e)=>setFile(e.target.files?.[0]||null)} />
+              <input placeholder="Remarks (optional)" value={remarks} onChange={(e)=>setRemarks(e.target.value)} className="flex-1 border rounded px-2 py-1" />
+              <button disabled={uploading} onClick={upload} className="px-3 py-2 bg-green-600 text-white rounded disabled:opacity-50">{uploading?'Uploading...':'Upload'}</button>
+            </div>
         </div>
       </div>
     </div>
@@ -39,6 +74,11 @@ function DocumentModal({ open, onClose, provider }) {
 export default function ProvidersPending() {
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [serviceTypeFilter, setServiceTypeFilter] = useState('all');
+  const [hospitalFilter, setHospitalFilter] = useState('all');
+  const [total, setTotal] = useState(0);
+  const limit = 20;
   const [modal, setModal] = useState({ open: false, provider: null });
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
@@ -68,9 +108,14 @@ export default function ProvidersPending() {
   const fetchPending = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/admin/pending-approvals");
-      const list = res.data?.pending_provider_list || res.data?.providers || res.data || [];
-      setProviders(Array.isArray(list) ? list : []);
+      const params = { skip: page * limit, limit };
+      if (serviceTypeFilter !== 'all') params.service_type = serviceTypeFilter;
+      if (hospitalFilter !== 'all') params.hospital_attached = hospitalFilter === 'attached';
+      const res = await api.get("/admin/pending-approvals", { params });
+      const data = res.data;
+      const list = Array.isArray(data.items) ? data.items : [];
+      setProviders(list);
+      setTotal(data.total || list.length);
     } catch (e) {
       console.error("Failed to load pending providers", e);
     } finally {
@@ -87,8 +132,8 @@ export default function ProvidersPending() {
 
   const fetchUsers = async () => {
     try {
-      const res = await api.get('/admin/users');
-      const list = Array.isArray(res.data) ? res.data : [];
+      const res = await api.get('/admin/users', { params: { limit: 200 } });
+      const list = Array.isArray(res.data.items) ? res.data.items : (Array.isArray(res.data) ? res.data : []);
       // Filter provider-suitable roles
       setUsers(list.filter(u => ['doctor','dentist','lab','ultrasound','other_service'].includes(u.role)));
     } catch (e) { console.error('Users load failed', e); }
@@ -98,7 +143,7 @@ export default function ProvidersPending() {
     fetchPending();
     fetchHospitals();
     fetchUsers();
-  }, []);
+  }, [page, serviceTypeFilter, hospitalFilter]);
 
   const approve = async (id) => {
     try {
@@ -130,9 +175,9 @@ export default function ProvidersPending() {
   };
 
   const submitCreate = async () => {
-    if (!createForm.name || !createForm.service_type || !createForm.location || !createForm.address) return alert('Name, service_type, location, address required');
-    if (createForm.mode === 'existing' && !createForm.user_id) return alert('Select existing user');
-    if (createForm.mode === 'new_user' && (!createForm.user_email || !createForm.user_password || !createForm.user_phone)) return alert('New user email, password, phone required');
+    if (!createForm.name || !createForm.service_type || !createForm.location || !createForm.address) return toast.error('Name, service_type, location & address required');
+    if (createForm.mode === 'existing' && !createForm.user_id) return toast.error('Select existing user');
+    if (createForm.mode === 'new_user' && (!createForm.user_email || !createForm.user_password || !createForm.user_phone)) return toast.error('New user email, password, phone required');
     setCreating(true);
     try {
       const payload = { ...createForm };
@@ -148,7 +193,8 @@ export default function ProvidersPending() {
       await api.post('/admin/providers', payload);
       setShowCreate(false);
       fetchPending();
-    } catch (e) { alert(e.response?.data?.detail || 'Create failed'); }
+      toast.success('Provider created');
+    } catch (e) { toast.error(e.response?.data?.detail || 'Create failed'); }
     finally { setCreating(false); }
   };
 
@@ -170,7 +216,8 @@ export default function ProvidersPending() {
       await api.patch(`/admin/providers/${editProvider.id}`, payload);
       setShowEdit(false);
       fetchPending();
-    } catch (e) { alert(e.response?.data?.detail || 'Update failed'); }
+      toast.success('Provider updated');
+    } catch (e) { toast.error(e.response?.data?.detail || 'Update failed'); }
     finally { setUpdating(false); }
   };
 
@@ -180,28 +227,48 @@ export default function ProvidersPending() {
         <h2 className="text-2xl font-semibold">Provider Verification</h2>
         <button onClick={openCreate} className="px-4 py-2 bg-green-600 text-white rounded">➕ Add Provider</button>
       </div>
+      <div className="flex flex-wrap gap-3 mb-4 items-center">
+        <select className="border rounded px-3 py-2" value={serviceTypeFilter} onChange={(e)=>{setPage(0);setServiceTypeFilter(e.target.value);}}>
+          <option value="all">All Services</option>
+          {['doctor','dentist','lab','ultrasound','other'].map(st=> <option key={st} value={st}>{st}</option>)}
+        </select>
+        <select className="border rounded px-3 py-2" value={hospitalFilter} onChange={(e)=>{setPage(0);setHospitalFilter(e.target.value);}}>
+          <option value="all">All Providers</option>
+          <option value="attached">Hospital Attached</option>
+          <option value="independent">Independent</option>
+        </select>
+        <span className="text-sm text-gray-600">Total: {total}</span>
+      </div>
       {loading ? (
         <p>Loading...</p>
       ) : (
         <div className="space-y-3">
           {providers.length === 0 && <p className="text-gray-500">No pending providers.</p>}
-          {providers.map((p) => (
-            <div key={p.id} className="bg-white rounded border p-4 flex items-center justify-between">
-              <div>
-                <p className="font-medium">{p.name}</p>
-                <p className="text-sm text-gray-600">{p.service_type}</p>
+          {providers.map((entry) => {
+            const p = entry.provider || entry; // backward compatibility
+            return (
+              <div key={p.id} className="bg-white rounded border p-4 flex items-center justify-between">
+                <div>
+                  <p className="font-medium">{p.name}</p>
+                  <p className="text-sm text-gray-600">{p.service_type}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button className="px-3 py-2 bg-blue-600 text-white rounded" onClick={() => setModal({ open: true, provider: p })}>📄 Docs</button>
+                  <button className="px-3 py-2 bg-indigo-600 text-white rounded" onClick={() => openEdit(p)}>✏️ Edit</button>
+                  <button className="px-3 py-2 bg-green-600 text-white rounded" onClick={() => approve(p.id)}>✅ Verify & Approve</button>
+                  <button className="px-3 py-2 bg-red-600 text-white rounded" onClick={() => reject(p.id)}>❌ Reject Application</button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button className="px-3 py-2 bg-blue-600 text-white rounded" onClick={() => setModal({ open: true, provider: p })}>📄 Docs</button>
-                <button className="px-3 py-2 bg-indigo-600 text-white rounded" onClick={() => openEdit(p)}>✏️ Edit</button>
-                <button className="px-3 py-2 bg-green-600 text-white rounded" onClick={() => approve(p.id)}>✅ Verify & Approve</button>
-                <button className="px-3 py-2 bg-red-600 text-white rounded" onClick={() => reject(p.id)}>❌ Reject Application</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
+          <div className="flex justify-between items-center pt-4">
+            <button disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} className="px-3 py-2 bg-gray-200 rounded disabled:opacity-50">Prev</button>
+            <span className="text-sm">Page {page+1} / {Math.max(1, Math.ceil(total/limit))}</span>
+            <button disabled={(page+1)*limit >= total} onClick={()=>setPage(p=>p+1)} className="px-3 py-2 bg-gray-200 rounded disabled:opacity-50">Next</button>
+          </div>
         </div>
       )}
-      <DocumentModal open={modal.open} provider={modal.provider} onClose={() => setModal({ open: false, provider: null })} />
+      <DocumentModal open={modal.open} provider={modal.provider} refresh={fetchPending} onClose={() => setModal({ open: false, provider: null })} />
       {showCreate && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={() => setShowCreate(false)}>
           <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 overflow-y-auto max-h-[90vh]" onClick={(e) => e.stopPropagation()}>

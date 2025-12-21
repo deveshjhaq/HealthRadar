@@ -91,8 +91,9 @@ const AdminPanel = () => {
 
       // Fetch pending approvals
       try {
-        const approvalsRes = await axios.get(`${API}/admin/pending-approvals`);
-        setPendingApprovals(approvalsRes.data);
+        const approvalsRes = await axios.get(`${API}/admin/pending-approvals`, { params: { limit: 50 } });
+        const data = approvalsRes.data;
+        setPendingApprovals(Array.isArray(data.items) ? data.items : (Array.isArray(data) ? data : []));
       } catch (err) {
         console.error('Failed to fetch pending approvals:', err);
       }

@@ -1935,17 +1935,34 @@ async def get_admin_stats(current_user: dict = Depends(get_current_user)):
     }
 
 @api_router.get("/admin/users")
-async def get_all_users(current_user: dict = Depends(get_current_user)):
+async def get_all_users(
+    current_user: dict = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 50,
+    role: Optional[str] = None,
+    suspended: Optional[bool] = None
+):
     if current_user['role'] != 'admin':
         raise HTTPException(status_code=403, detail="Admin access required")
-    
-    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
-    
+    if limit > 200:
+        raise HTTPException(status_code=400, detail="Limit too large (max 200)")
+
+    query: dict = {}
+    if role and role != 'all':
+        query['role'] = role
+    if suspended is not None:
+        query['suspended'] = suspended
+
+    total = await db.users.count_documents(query)
+    cursor = db.users.find(query, {"_id": 0, "password": 0}).skip(skip).limit(limit)
+    users = await cursor.to_list(length=limit)
     for u in users:
         if isinstance(u.get('created_at'), str):
-            u['created_at'] = datetime.fromisoformat(u['created_at'])
-    
-    return users
+            try:
+                u['created_at'] = datetime.fromisoformat(u['created_at'])
+            except Exception:
+                pass
+    return {"items": users, "total": total, "skip": skip, "limit": limit}
 
 @api_router.post("/admin/users", response_model=User)
 async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Depends(get_current_user)):
@@ -2585,6 +2602,59 @@ async def upload_document(
         "filename": filename,
         "url": cloudinary_url or f"/api/files/{filename}"
     }
+
+@api_router.post("/admin/providers/{provider_id}/documents")
+async def admin_upload_provider_document(
+    provider_id: str,
+    file: UploadFile = File(...),
+    doc_type: str = Form(...),
+    remarks: Optional[str] = Form(None),
+    current_user: dict = Depends(get_current_user)
+):
+    """Admin uploads a KYC document for a provider (e.g., license)."""
+    if current_user['role'] != 'admin':
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    provider = await db.providers.find_one({"id": provider_id})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+
+    allowed_extensions = ['pdf', 'jpg', 'jpeg', 'png']
+    file_ext = file.filename.split('.')[-1].lower()
+    if file_ext not in allowed_extensions:
+        raise HTTPException(status_code=400, detail="Invalid file type")
+
+    filename = f"provider_{provider_id}_{doc_type}_{uuid.uuid4()}.{file_ext}"
+    file_path = UPLOAD_DIR / "documents" / filename
+
+    async with aiofiles.open(file_path, 'wb') as f:
+        content = await file.read()
+        await f.write(content)
+
+    cloudinary_url = None
+    if cloudinary_service.enabled:
+        result = cloudinary_service.upload_document(
+            str(file_path), folder=f"healthradar/provider_docs/{provider_id}"
+        )
+        if result.get('success'):
+            cloudinary_url = result.get('url')
+
+    doc_id = str(uuid.uuid4())
+    document_record = {
+        "id": doc_id,
+        "provider_id": provider_id,
+        "user_id": provider['user_id'],
+        "doc_type": doc_type,
+        "file_url": cloudinary_url or f"/api/files/{filename}",
+        "status": "pending",
+        "remarks": remarks,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.documents.insert_one(document_record)
+
+    await log_audit(current_user['id'], "admin_upload_provider_document", "provider", provider_id, {"doc_type": doc_type})
+
+    return {"success": True, "document": document_record}
 
 @api_router.post("/upload/profile-photo")
 async def upload_profile_photo(
@@ -3238,31 +3308,50 @@ async def get_provider_documents(
     return documents
 
 @api_router.get("/admin/pending-approvals")
-async def get_pending_approvals(current_user: dict = Depends(get_current_user)):
-    """Get all providers pending approval (Admin only)"""
+async def get_pending_approvals(
+    current_user: dict = Depends(get_current_user),
+    skip: int = 0,
+    limit: int = 50,
+    service_type: Optional[str] = None,
+    hospital_attached: Optional[bool] = None
+):
+    """Get providers pending approval (Admin only) with pagination & filters"""
     if current_user['role'] != 'admin':
         raise HTTPException(status_code=403, detail="Admin access required")
-    
-    # Get pending providers
-    providers = await db.providers.find({"status": "pending"}, {"_id": 0}).to_list(1000)
-    
-    # Get documents for each provider
-    result = []
+    if limit > 200:
+        raise HTTPException(status_code=400, detail="Limit too large (max 200)")
+
+    query: dict = {"status": "pending"}
+    if service_type:
+        query['service_type'] = service_type
+    if hospital_attached is not None:
+        if hospital_attached:
+            query['parent_hospital_id'] = {"$ne": None}
+        else:
+            query['parent_hospital_id'] = None
+
+    total = await db.providers.count_documents(query)
+    cursor = db.providers.find(query, {"_id": 0}).skip(skip).limit(limit)
+    providers = await cursor.to_list(length=limit)
+
+    # Batch fetch documents (one call per provider still, could optimize later)
+    enriched = []
     for provider in providers:
         if isinstance(provider.get('created_at'), str):
-            provider['created_at'] = datetime.fromisoformat(provider['created_at'])
-        
-        documents = await db.documents.find({"provider_id": provider['id']}, {"_id": 0}).to_list(100)
+            try:
+                provider['created_at'] = datetime.fromisoformat(provider['created_at'])
+            except Exception:
+                pass
+        documents = await db.documents.find({"provider_id": provider['id']}, {"_id": 0}).to_list(50)
         for doc in documents:
             if isinstance(doc.get('created_at'), str):
-                doc['created_at'] = datetime.fromisoformat(doc['created_at'])
-        
-        result.append({
-            "provider": provider,
-            "documents": documents
-        })
-    
-    return result
+                try:
+                    doc['created_at'] = datetime.fromisoformat(doc['created_at'])
+                except Exception:
+                    pass
+        enriched.append({"provider": provider, "documents": documents})
+
+    return {"items": enriched, "total": total, "skip": skip, "limit": limit}
 
 @api_router.patch("/admin/providers/{provider_id}/approve")
 async def approve_provider(

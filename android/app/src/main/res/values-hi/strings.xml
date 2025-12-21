@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Name -->
+    <string name="app_name">हेल्थरडार</string>
+    
+    <!-- Common -->
+    <string name="ok">ठीक है</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="yes">हाँ</string>
+    <string name="no">नहीं</string>
+    <string name="save">सेव करें</string>
+    <string name="edit">संपादित करें</string>
+    <string name="delete">हटाएं</string>
+    <string name="retry">पुनः प्रयास करें</string>
+    <string name="loading">लोड हो रहा है...</string>
+    <string name="error">त्रुटि</string>
+    <string name="success">सफल</string>
+    <string name="back">वापस</string>
+    <string name="next">अगला</string>
+    <string name="done">पूर्ण</string>
+    <string name="search">खोजें</string>
+    <string name="filter">फिल्टर</string>
+    <string name="clear">साफ करें</string>
+    <string name="select">चुनें</string>
+    <string name="upload">अपलोड करें</string>
+    <string name="download">डाउनलोड करें</string>
+    <string name="share">साझा करें</string>
+    <string name="view">देखें</string>
+    <string name="close">बंद करें</string>
+    
+    <!-- Authentication -->
+    <string name="login">लॉगिन</string>
+    <string name="register">पंजीकरण</string>
+    <string name="logout">लॉगआउट</string>
+    <string name="email">ईमेल</string>
+    <string name="password">पासवर्ड</string>
+    <string name="confirm_password">पासवर्ड की पुष्टि करें</string>
+    <string name="name">नाम</string>
+    <string name="phone">फोन नंबर</string>
+    <string name="forgot_password">पासवर्ड भूल गए?</string>
+    <string name="create_account">खाता बनाएं</string>
+    <string name="already_have_account">पहले से खाता है?</string>
+    <string name="dont_have_account">खाता नहीं है?</string>
+    <string name="sign_in">साइन इन</string>
+    <string name="sign_up">साइन अप</string>
+    
+    <!-- OTP Verification -->
+    <string name="otp_verification">ओटीपी सत्यापन</string>
+    <string name="enter_otp">ओटीपी दर्ज करें</string>
+    <string name="otp_sent_to">%1$s पर ओटीपी भेजा गया</string>
+    <string name="resend_otp">ओटीपी पुनः भेजें</string>
+    <string name="verify">सत्यापित करें</string>
+    <string name="otp_expires_in">ओटीपी %1$s में समाप्त होगा</string>
+    
+    <!-- Home Screen -->
+    <string name="welcome">स्वागत</string>
+    <string name="good_morning">सुप्रभात</string>
+    <string name="good_afternoon">नमस्कार</string>
+    <string name="good_evening">शुभ संध्या</string>
+    <string name="quick_actions">त्वरित कार्य</string>
+    <string name="find_providers">प्रदाता खोजें</string>
+    <string name="book_appointment">अपॉइंटमेंट बुक करें</string>
+    <string name="my_appointments">मेरे अपॉइंटमेंट</string>
+    <string name="medical_records">मेडिकल रिकॉर्ड</string>
+    <string name="upcoming_appointments">आगामी अपॉइंटमेंट</string>
+    <string name="health_tips">स्वास्थ्य सुझाव</string>
+    
+    <!-- Search -->
+    <string name="search_providers">प्रदाता खोजें</string>
+    <string name="service_type">सेवा प्रकार</string>
+    <string name="location">स्थान</string>
+    <string name="specialty">विशेषता</string>
+    <string name="distance">दूरी</string>
+    <string name="rating">रेटिंग</string>
+    <string name="fees">शुल्क</string>
+    <string name="no_results_found">कोई परिणाम नहीं मिला</string>
+    <string name="try_different_search">अलग खोज शब्द आज़माएं</string>
+    <string name="km_away">%1$.1f किमी दूर</string>
+    <string name="miles_away">%1$.1f मील दूर</string>
+    
+    <!-- Provider Profile -->
+    <string name="provider_profile">प्रदाता प्रोफ़ाइल</string>
+    <string name="experience">अनुभव</string>
+    <string name="years_experience">%1$d साल का अनुभव</string>
+    <string name="services">सेवाएं</string>
+    <string name="reviews">समीक्षाएं</string>
+    <string name="location_map">स्थान</string>
+    <string name="contact_info">संपर्क जानकारी</string>
+    <string name="branches">शाखाएं</string>
+    <string name="linked_services">जुड़ी सेवाएं</string>
+    <string name="view_profile">प्रोफ़ाइल देखें</string>
+    
+    <!-- Booking -->
+    <string name="book_appointment_title">अपॉइंटमेंट बुक करें</string>
+    <string name="select_date">तारीख चुनें</string>
+    <string name="select_time">समय चुनें</string>
+    <string name="select_service">सेवा चुनें</string>
+    <string name="select_branch">शाखा चुनें</string>
+    <string name="consultation_type">परामर्श प्रकार</string>
+    <string name="in_person">व्यक्तिगत</string>
+    <string name="video_call">वीडियो कॉल</string>
+    <string name="appointment_notes">अपॉइंटमेंट नोट्स</string>
+    <string name="optional_notes">प्रदाता के लिए वैकल्पिक नोट्स</string>
+    <string name="confirm_booking">बुकिंग की पुष्टि करें</string>
+    <string name="booking_summary">बुकिंग सारांश</string>
+    <string name="total_amount">कुल राशि</string>
+    
+    <!-- Payment -->
+    <string name="payment">भुगतान</string>
+    <string name="payment_summary">भुगतान सारांश</string>
+    <string name="proceed_to_payment">भुगतान के लिए आगे बढ़ें</string>
+    <string name="payment_successful">भुगतान सफल</string>
+    <string name="payment_failed">भुगतान असफल</string>
+    <string name="payment_pending">भुगतान लंबित</string>
+    <string name="order_id">ऑर्डर आईडी</string>
+    <string name="transaction_id">लेनदेन आईडी</string>
+    <string name="payment_method">भुगतान विधि</string>
+    <string name="amount_paid">भुगतान की गई राशि</string>
+    
+    <!-- Language Selection -->
+    <string name="select_language">भाषा चुनें</string>
+    <string name="english">English</string>
+    <string name="hindi">हिंदी</string>
+    <string name="spanish">Español</string>
+    <string name="french">Français</string>
+    <string name="german">Deutsch</string>
+    <string name="maithili">मैथिली</string>
+    <string name="language_changed">भाषा सफलतापूर्वक बदली गई</string>
+    
+    <!-- Currency -->
+    <string name="currency_symbol">₹</string>
+    <string name="amount_format">%1$s%2$.2f</string>
+    
+    <!-- Location Services -->
+    <string name="manual_location_entry">मैन्युअल स्थान प्रविष्टि</string>
+    <string name="manual_location_description">नजदीकी प्रदाताओं को खोजने के लिए अपने निर्देशांक मैन्युअल रूप से दर्ज करें</string>
+    <string name="latitude">अक्षांश</string>
+    <string name="longitude">देशांतर</string>
+    <string name="invalid_latitude">अक्षांश -90 और 90 के बीच होना चाहिए</string>
+    <string name="invalid_longitude">देशांतर -180 और 180 के बीच होना चाहिए</string>
+    <string name="use_location">स्थान का उपयोग करें</string>
+    <string name="location_permission_denied">स्थान अनुमति अस्वीकृत</string>
+    <string name="location_permission_explanation">स्थान पहुंच हमें नजदीकी स्वास्थ्य सेवा प्रदाताओं को खोजने में मदद करती है। आप अनुमति दे सकते हैं या अपना स्थान मैन्युअल रूप से दर्ज कर सकते हैं।</string>
+    <string name="enter_manually">मैन्युअल रूप से दर्ज करें</string>
+    <string name="grant_permission">अनुमति दें</string>
+    <string name="getting_location">आपका स्थान प्राप्त कर रहे हैं...</string>
+    <string name="location_unavailable">स्थान अनुपलब्ध</string>
+    <string name="enable_location_services">कृपया स्थान सेवाएं सक्षम करें</string>
+    <string name="current_location">वर्तमान स्थान</string>
+    <string name="use_current_location">वर्तमान स्थान का उपयोग करें</string>
+    <string name="location_accuracy">सटीकता: %1$.0f मीटर</string>
+
+    <!-- Chat -->
+    <string name="chat">चैट</string>
+    <string name="chat_title">चैट</string>
+    <string name="type_message">संदेश टाइप करें...</string>
+    <string name="send">भेजें</string>
+    <string name="send_message">संदेश भेजें</string>
+    <string name="no_messages">अभी तक कोई संदेश नहीं</string>
+    <string name="no_messages_yet">अभी तक कोई संदेश नहीं</string>
+    <string name="start_conversation">अपने प्रदाता के साथ बातचीत शुरू करें</string>
+    <string name="message_sent">संदेश भेजा गया</string>
+    <string name="message_failed">संदेश भेजने में विफल</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_search">खोजें</string>
+    <string name="nav_appointments">अपॉइंटमेंट</string>
+    <string name="nav_records">रिकॉर्ड</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+</resources>

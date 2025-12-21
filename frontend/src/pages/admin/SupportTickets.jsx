@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import axios from 'axios';
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -62,7 +63,7 @@ const SupportTickets = () => {
       }
     } catch (error) {
       console.error('Error updating status:', error);
-      alert('Failed to update status');
+      toast.error('Failed to update status');
     }
   };
 
@@ -80,7 +81,7 @@ const SupportTickets = () => {
       }
     } catch (error) {
       console.error('Error updating priority:', error);
-      alert('Failed to update priority');
+      toast.error('Failed to update priority');
     }
   };
 
@@ -104,7 +105,7 @@ const SupportTickets = () => {
       setSelectedTicket(response.data.ticket);
     } catch (error) {
       console.error('Error adding reply:', error);
-      alert('Failed to add reply');
+      toast.error('Failed to add reply');
     }
   };
 
@@ -120,7 +121,7 @@ const SupportTickets = () => {
       fetchTickets();
     } catch (error) {
       console.error('Error assigning ticket:', error);
-      alert('Failed to assign ticket');
+      toast.error('Failed to assign ticket');
     }
   };
 

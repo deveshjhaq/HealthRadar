@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from 'sonner';
 
 const api = axios.create({ baseURL: process.env.REACT_APP_API_URL });
 api.interceptors.request.use((config) => {
@@ -42,7 +43,7 @@ export default function ContentManagement() {
       // Upload to Cloudinary then create banner entry
       const up = await api.post("/upload/cloudinary", form);
       await api.post("/banners", { image_url: up.data.url, public_id: up.data.public_id });
-      alert("Banner created");
+      toast.success("Banner created");
     } catch (err) {
       console.error("Create banner failed", err);
     }
@@ -52,7 +53,7 @@ export default function ContentManagement() {
     if (!comingSoonName.trim()) return;
     try {
       await api.post("/coming-soon-services", { name: comingSoonName, description: "Coming soon" });
-      alert("Coming soon service added");
+      toast.success("Coming soon service added");
       setComingSoonName("");
     } catch (e) {
       console.error("Add coming soon failed", e);
