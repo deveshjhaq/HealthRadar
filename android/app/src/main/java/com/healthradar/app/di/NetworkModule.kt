@@ -36,7 +36,7 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideAuthInterceptor(tokenStorage: com.healthradar.app.data.local.TokenStorage): AuthInterceptor {
+    fun provideAuthInterceptor(tokenStorage: TokenStorage): AuthInterceptor {
         return AuthInterceptor(tokenStorage)
     }
 
