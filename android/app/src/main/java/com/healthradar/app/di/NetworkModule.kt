@@ -2,6 +2,7 @@ package com.healthradar.app.di
 
 import com.healthradar.app.BuildConfig
 import com.healthradar.app.data.local.SecureTokenStorage
+import com.healthradar.app.data.local.TokenStorage
 import com.healthradar.app.data.remote.HealthRadarApiService
 import com.healthradar.app.data.remote.interceptor.AuthInterceptor
 import com.healthradar.app.data.remote.interceptor.ErrorInterceptor
