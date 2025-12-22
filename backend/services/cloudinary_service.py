@@ -1,4 +1,5 @@
 import os
+import logging
 import cloudinary
 import cloudinary.uploader
 import cloudinary.api
@@ -8,6 +9,7 @@ import aiofiles
 
 class CloudinaryService:
     def __init__(self):
+        self.logger = logging.getLogger(__name__)
         cloudinary.config(
             cloud_name=os.environ.get('CLOUDINARY_CLOUD_NAME', ''),
             api_key=os.environ.get('CLOUDINARY_API_KEY', ''),
@@ -42,7 +44,7 @@ class CloudinaryService:
                 'height': result.get('height')
             }
         except Exception as e:
-            print(f"Cloudinary upload error: {e}")
+            self.logger.error(f"Cloudinary upload error: {e}")
             return {'success': False, 'error': str(e)}
     
     def upload_document(self, file_path: str, folder: str = 'healthradar/documents', public_id: Optional[str] = None):
@@ -69,7 +71,7 @@ class CloudinaryService:
                 'format': result.get('format')
             }
         except Exception as e:
-            print(f"Cloudinary document upload error: {e}")
+            self.logger.error(f"Cloudinary document upload error: {e}")
             return {'success': False, 'error': str(e)}
     
     def delete_file(self, public_id: str, resource_type: str = 'image'):
@@ -81,7 +83,7 @@ class CloudinaryService:
             result = cloudinary.uploader.destroy(public_id, resource_type=resource_type)
             return {'success': True, 'result': result}
         except Exception as e:
-            print(f"Cloudinary delete error: {e}")
+            self.logger.error(f"Cloudinary delete error: {e}")
             return {'success': False, 'error': str(e)}
     
     def get_optimized_url(self, public_id: str, width: int = 800, quality: str = 'auto'):
@@ -97,7 +99,7 @@ class CloudinaryService:
             )
             return url
         except Exception as e:
-            print(f"Cloudinary URL generation error: {e}")
+            self.logger.error(f"Cloudinary URL generation error: {e}")
             return None
     
     async def upload_file(self, file, folder: str = 'healthradar'):
@@ -142,5 +144,5 @@ class CloudinaryService:
                     os.unlink(tmp_path)
         
         except Exception as e:
-            print(f"Cloudinary async upload error: {e}")
+            self.logger.error(f"Cloudinary async upload error: {e}")
             return {'success': False, 'message': str(e)}

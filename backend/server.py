@@ -1003,7 +1003,8 @@ async def handle_payment_success(order_id: str, transaction_details: dict = None
         
         return True
     except Exception as e:
-        print(f"Error handling payment success: {e}")
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error handling payment success: {e}")
         return False
 
 # ============ AUTH ROUTES ============
@@ -2516,7 +2517,8 @@ async def send_otp(otp_request: OTPRequest):
         return {"message": "OTP sent successfully", "success": True}
     else:
         # Log error but continue processing (Requirement 15.4)
-        print(f"SMS sending failed for phone {otp_request.phone}")
+        logger = logging.getLogger(__name__)
+        logger.error(f"SMS sending failed for phone {otp_request.phone}")
         raise HTTPException(status_code=500, detail="Failed to send OTP")
 
 @api_router.post("/sms/verify-otp")

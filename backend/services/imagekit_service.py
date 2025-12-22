@@ -1,4 +1,5 @@
 import os
+import logging
 from imagekitio import ImageKit
 from imagekitio.models.UploadFileRequestOptions import UploadFileRequestOptions
 import tempfile
@@ -6,6 +7,7 @@ from typing import Optional
 
 class ImageKitService:
     def __init__(self):
+        self.logger = logging.getLogger(__name__)
         self.public_key = os.environ.get('IMAGEKIT_PUBLIC_KEY', 'public_uMrdSn1N1KezS+LQTo3Ouh7HGGU=')
         self.private_key = os.environ.get('IMAGEKIT_PRIVATE_KEY', 'private_dHoAoO1qpx7eY88R3cradCjHkmE=')
         self.url_endpoint = os.environ.get('IMAGEKIT_URL_ENDPOINT', 'https://ik.imagekit.io/4hmwnzav8')
@@ -56,7 +58,7 @@ class ImageKitService:
             }
         
         except Exception as e:
-            print(f"ImageKit upload error: {e}")
+            self.logger.error(f"ImageKit upload error: {e}")
             return {'success': False, 'message': str(e)}
     
     def delete_file(self, file_id: str):
@@ -68,7 +70,7 @@ class ImageKitService:
             result = self.imagekit.delete_file(file_id=file_id)
             return {'success': True, 'result': result}
         except Exception as e:
-            print(f"ImageKit delete error: {e}")
+            self.logger.error(f"ImageKit delete error: {e}")
             return {'success': False, 'message': str(e)}
     
     def get_file_details(self, file_id: str):
@@ -89,7 +91,7 @@ class ImageKitService:
                 'created_at': result.created_at
             }
         except Exception as e:
-            print(f"ImageKit get file details error: {e}")
+            self.logger.error(f"ImageKit get file details error: {e}")
             return {'success': False, 'message': str(e)}
     
     def get_optimized_url(self, file_path: str, width: int = 800, height: int = None, quality: int = 80):
@@ -112,7 +114,7 @@ class ImageKitService:
             
             return url
         except Exception as e:
-            print(f"ImageKit URL generation error: {e}")
+            self.logger.error(f"ImageKit URL generation error: {e}")
             return None
     
     def list_files(self, folder: str = None, limit: int = 100):
@@ -145,5 +147,5 @@ class ImageKitService:
                 'count': len(files)
             }
         except Exception as e:
-            print(f"ImageKit list files error: {e}")
+            self.logger.error(f"ImageKit list files error: {e}")
             return {'success': False, 'message': str(e)}

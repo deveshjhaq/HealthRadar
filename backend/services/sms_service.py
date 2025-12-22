@@ -20,10 +20,9 @@ class Fast2SMSService:
         """Send OTP using DLT template"""
         phone = self._clean_phone(phone)
         
-        # TESTING: Always print OTP to console
-        print(f"\n{'='*50}")
-        print(f"📱 OTP for {phone}: {otp}")
-        print(f"{'='*50}\n")
+        # Only log OTP in non-production environments
+        if os.environ.get("ENV", "development").lower() != "production":
+            logger.info(f"OTP for {phone}: {otp}")
         
         try:
             params = {
@@ -49,21 +48,21 @@ class Fast2SMSService:
                     }
                 else:
                     logger.error(f"Failed to send OTP: {data.get('message')}")
-                    # Return success anyway since we printed OTP to console
+                    # In non-production, we already logged the OTP above
                     return {
                         'success': True,
-                        'message': 'OTP printed to console (SMS service unavailable)',
-                        'console_otp': otp
+                        'message': 'OTP available in logs (SMS service unavailable)'
                     }
         
         except Exception as e:
             logger.error(f"Error sending OTP: {str(e)}")
-            # Return success anyway since we printed OTP to console
-            return {
-                'success': True,
-                'message': f'OTP printed to console (SMS error: {str(e)})',
-                'console_otp': otp
-            }
+            # In non-production, OTP is already logged; in production, fail closed
+            if os.environ.get("ENV", "development").lower() != "production":
+                return {
+                    'success': True,
+                    'message': 'OTP available in logs (SMS error)'
+                }
+            return {'success': False, 'message': 'Failed to send OTP'}
     
     async def send_sms(self, phone: str, message: str, template_id: str = None, variables: str = None) -> dict:
         """Send custom SMS"""

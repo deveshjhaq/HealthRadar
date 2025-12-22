@@ -1,4 +1,5 @@
 import os
+import logging
 from appwrite.client import Client
 from appwrite.services.databases import Databases
 from appwrite.services.storage import Storage
@@ -10,6 +11,7 @@ from typing import Optional, List, Dict
 
 class AppwriteService:
     def __init__(self):
+        self.logger = logging.getLogger(__name__)
         self.endpoint = os.environ.get('APPWRITE_ENDPOINT', 'https://cloud.appwrite.io/v1')
         self.project_id = os.environ.get('APPWRITE_PROJECT_ID', 'healthradar')
         self.api_key = os.environ.get('APPWRITE_API_KEY', '')
@@ -51,7 +53,7 @@ class AppwriteService:
                 'id': result['$id']
             }
         except Exception as e:
-            print(f"Appwrite create document error: {e}")
+            self.logger.error(f"Appwrite create document error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def get_document(self, collection_id: str, document_id: str):
@@ -71,7 +73,7 @@ class AppwriteService:
                 'document': result
             }
         except Exception as e:
-            print(f"Appwrite get document error: {e}")
+            self.logger.error(f"Appwrite get document error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def list_documents(self, collection_id: str, queries: List = None, limit: int = 25):
@@ -92,7 +94,7 @@ class AppwriteService:
                 'total': result['total']
             }
         except Exception as e:
-            print(f"Appwrite list documents error: {e}")
+            self.logger.error(f"Appwrite list documents error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def update_document(self, collection_id: str, document_id: str, data: dict):
@@ -113,7 +115,7 @@ class AppwriteService:
                 'document': result
             }
         except Exception as e:
-            print(f"Appwrite update document error: {e}")
+            self.logger.error(f"Appwrite update document error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def delete_document(self, collection_id: str, document_id: str):
@@ -133,7 +135,7 @@ class AppwriteService:
                 'message': 'Document deleted successfully'
             }
         except Exception as e:
-            print(f"Appwrite delete document error: {e}")
+            self.logger.error(f"Appwrite delete document error: {e}")
             return {'success': False, 'message': str(e)}
     
     # ============ STORAGE OPERATIONS ============
@@ -167,7 +169,7 @@ class AppwriteService:
                 'size': result['sizeOriginal']
             }
         except Exception as e:
-            print(f"Appwrite upload file error: {e}")
+            self.logger.error(f"Appwrite upload file error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def get_file(self, bucket_id: str, file_id: str):
@@ -189,7 +191,7 @@ class AppwriteService:
                 'url': file_url
             }
         except Exception as e:
-            print(f"Appwrite get file error: {e}")
+            self.logger.error(f"Appwrite get file error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def delete_file(self, bucket_id: str, file_id: str):
@@ -208,7 +210,7 @@ class AppwriteService:
                 'message': 'File deleted successfully'
             }
         except Exception as e:
-            print(f"Appwrite delete file error: {e}")
+            self.logger.error(f"Appwrite delete file error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def list_files(self, bucket_id: str, limit: int = 25):
@@ -239,7 +241,7 @@ class AppwriteService:
                 'total': result['total']
             }
         except Exception as e:
-            print(f"Appwrite list files error: {e}")
+            self.logger.error(f"Appwrite list files error: {e}")
             return {'success': False, 'message': str(e)}
     
     # ============ USER OPERATIONS ============
@@ -265,7 +267,7 @@ class AppwriteService:
                 'user_id': result['$id']
             }
         except Exception as e:
-            print(f"Appwrite create user error: {e}")
+            self.logger.error(f"Appwrite create user error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def get_user(self, user_id: str):
@@ -281,7 +283,7 @@ class AppwriteService:
                 'user': result
             }
         except Exception as e:
-            print(f"Appwrite get user error: {e}")
+            self.logger.error(f"Appwrite get user error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def list_users(self, limit: int = 25):
@@ -298,7 +300,7 @@ class AppwriteService:
                 'total': result['total']
             }
         except Exception as e:
-            print(f"Appwrite list users error: {e}")
+            self.logger.error(f"Appwrite list users error: {e}")
             return {'success': False, 'message': str(e)}
     
     async def delete_user(self, user_id: str):
@@ -314,5 +316,5 @@ class AppwriteService:
                 'message': 'User deleted successfully'
             }
         except Exception as e:
-            print(f"Appwrite delete user error: {e}")
+            self.logger.error(f"Appwrite delete user error: {e}")
             return {'success': False, 'message': str(e)}

@@ -1,4 +1,5 @@
 import os
+import logging
 import requests
 import json
 import hashlib
@@ -7,6 +8,7 @@ from datetime import datetime
 
 class CashfreePaymentService:
     def __init__(self):
+        self.logger = logging.getLogger(__name__)
         self.app_id = os.environ.get('CASHFREE_APP_ID')
         self.secret_key = os.environ.get('CASHFREE_SECRET_KEY')
         self.mode = os.environ.get('CASHFREE_MODE', 'production')
@@ -51,7 +53,7 @@ class CashfreePaymentService:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            print(f"Cashfree API Error: {e}")
+            self.logger.error(f"Cashfree API Error: {e}")
             return None
     
     def get_order_status(self, order_id: str):
@@ -71,7 +73,7 @@ class CashfreePaymentService:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            print(f"Cashfree API Error: {e}")
+            self.logger.error(f"Cashfree API Error: {e}")
             return None
     
     def verify_webhook_signature(self, webhook_data: str, signature: str):
